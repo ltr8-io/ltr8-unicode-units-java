@@ -188,8 +188,9 @@ scanned, which tells their own U+FFFD from a substitute and finds a refusal's re
 Over ASCII the scans of octets run faster than the JDK's decoders; over mixed text each code point is a branch, and
 from 256 octets each figure over a `String` or octets is within a fifth of the JDK's nearest.
 
-A refused decode costs one JDK decode and a scan to the octet refused: no more than accepting a text of the same
-length that the JDK holds in UTF-16, as it holds any text with a character beyond Latin-1, U+FFFD among them. Of
+A refused decode costs one JDK decode and a scan to the octet refused: no more than the dearest acceptance of the
+same length, a text the JDK holds in UTF-16, as it holds any text with a character beyond Latin-1, U+FFFD among them.
+A cheaper acceptance can cost less than a refusal: two-octet Latin-1 is held in one octet a character. Of
 16 MiB, the median of 9 calls: refused at its first octet, 12 ms and 50 MB, all of it the JDK's text; refused at its
 last, 8.7 ms and 50 MB; accepted with U+FFFD first, 15 ms and 84 MB, and with a euro sign first, 17 ms and 84 MB;
 and accepted as ASCII, 4.4 ms and 17 MB. A caller with large untrusted input calls `Utf8.check` first, which stops at

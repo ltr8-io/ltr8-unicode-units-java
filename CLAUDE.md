@@ -184,7 +184,9 @@ Each is easy to break silently; the test that holds it is named.
   `CharSequence` and of a direct `ByteBuffer`, whose `String` and `byte[]` copies no probe can watch,
   `AgreementTest.theCodePointBoundsOverUtf8AgreeWithTheLengthAtEveryLimitAroundIt`,
   `CodePointsTest.theBoundsReadNoCharacterWhereTheLengthInUnitsSettlesThem`,
-  `CodePointsTest.aLimitPastEitherEndAnswersWithoutOverflow`, and the same two of `Utf8Test`).
+  `CodePointsTest.aLimitPastEitherEndAnswersWithoutOverflow`, and the same two of `Utf8Test`). Those copies are safe
+  unwatched: each loop's condition stops it at the limit, so reading further could cost time but never change an
+  answer.
 - **An index inside a character answers that character's start**, both ways, and only an index outside the text is an
   `IndexOutOfBoundsException`; over a range the unit index is absolute and the code-point index counts from `from`
   (`CodePointsTest.anOctetIndexCountsEachMaximalSubpartOneAndAnswersItsInsideWithItsStart`,
