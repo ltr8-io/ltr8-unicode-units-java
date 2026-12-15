@@ -110,6 +110,9 @@ public final class Quote {
      * escaped or written as itself by the same frozen set, with no {@code "} about it, no bound and no {@code ...}. So
      * the quotation of a text of 40 code points or fewer is {@code "}, its escape and {@code "}.
      *
+     * <p>The escape is at most six characters for each unit of the text, or octet of UTF-8, and has no bound of its
+     * own: a caller bounds the text it escapes.
+     *
      * @throws NullPointerException if {@code text} is null
      */
     public static String escape(CharSequence text) {

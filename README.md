@@ -82,7 +82,10 @@ Each class but `Quote` is named by the unit it counts. Each takes a `CharSequenc
   one U+FFFD. It is the rule the `ltr8` libraries are built to quote refused text by. A quotation is a contract
   between the ports at one version, which the hub's conformance cases hold; a minor release may change it.
   `Quote.escape` writes what the quotation writes between its quotes, of the whole text, so a quotation of 40 code
-  points or fewer is `"`, the escape and `"`.
+  points or fewer is `"`, the escape and `"`. An escape has no bound, so a caller bounds the text it escapes: each
+  UTF-16 unit or octet in is at most six characters out, `\uXXXX` for an ASCII control, `"` or `\`, and over a text
+  for a lone surrogate or any other escaped character of the Basic Multilingual Plane. A pair, or four octets, is at
+  most nine, `\u{XXXXX}`, since no code point escaped is past U+E0FFF.
 - **An index converts both ways, and one inside a character answers that character.** A Java index counts UTF-16
   units, and one into octets counts octets, where what a person reads states code points: `Utf16.index` and
   `Utf8.index` turn a code-point index into the unit index its code point begins at, and `CodePoints.index` turns
@@ -135,9 +138,9 @@ from a frame 103 deep.
 
 A text is read by index and never copied, so a whole text, a range `[from, to)`, a `StringBuilder`, a `byte[]` and a
 `ByteBuffer` cost the same. A direct `ByteBuffer` is read in place too, but the JDK's decoder takes an array, so a
-decode copies the octets it reads. A decode whose text holds U+FFFD scans the octets, which allocates
-nothing, to tell their own U+FFFD from a substitute. A refused decode has built the JDK's text before the scan refuses
-it, so its figure is what it allocates beyond that text: the exception `check` throws.
+decode copies the octets it reads. A decode whose text holds U+FFFD scans the octets, which allocates nothing, to
+tell their own U+FFFD from a substitute. A refused decode has built the JDK's text before the scan refuses it, so its
+figure is what it allocates beyond that text: the exception `check` throws.
 
 | Entry point | Returns | Beyond the value, on success | Refusal, throwing | Refusal, not throwing |
 |---|---|---|---|---|
