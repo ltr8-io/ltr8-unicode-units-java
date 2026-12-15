@@ -114,10 +114,16 @@ class UnitsParseAllocationTest {
         ledger.none("previous String", () -> lsink = CodePoints.previous(TEXT, after));
         ledger.none("previous String ranged", () -> lsink = CodePoints.previous(IN_BUFFER, FROM, FROM + after));
         ledger.none("previous StringBuilder", () -> lsink = CodePoints.previous(BUILDER, after));
-        // The value is the name copied into a new String: nothing is allocated beside it.
-        ledger.noneBeyond("name, 4 digits", () -> sink = CodePoints.name(0x20AC), copied("U+20AC"));
-        ledger.noneBeyond("name, 5 digits", () -> sink = CodePoints.name(0x1F600), copied("U+1F600"));
-        ledger.noneBeyond("name, 6 digits", () -> sink = CodePoints.name(0x10FFFF), copied("U+10FFFF"));
+        // The value is built as the name is, by a concatenation, which allocates the String alone; a String made from
+        // octets is not, and on JDK 26 and later costs more than the name does.
+        ledger.noneBeyond("name, 4 digits", () -> sink = CodePoints.name(0x20AC), concatenated("20AC"));
+        ledger.noneBeyond("name, 5 digits", () -> sink = CodePoints.name(0x1F600), concatenated("1F600"));
+        ledger.noneBeyond("name, 6 digits", () -> sink = CodePoints.name(0x10FFFF), concatenated("10FFFF"));
+    }
+
+    private static Runnable concatenated(String digits) {
+        String held = new String(digits);
+        return () -> sink = "U+" + held;
     }
 
     @Test
