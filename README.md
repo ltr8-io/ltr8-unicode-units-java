@@ -56,6 +56,7 @@ Each class but `Quote` is named by the unit it counts. Each takes a `CharSequenc
   `Utf8.read` hands the same three to a `Utf8Refusal` in place of throwing, the form of refusal function the `ltr8`
   libraries are built to share, and nothing is caught; `Utf8Refusal.throwing()` is the one place the exception is
   built, and `Utf8Refusal.detail(reason, index, length)` words a refusal as its message does.
+  A minor version may add a reason; a caller that matches every reason keeps a default arm.
 - **A refusal holds nothing of the input, and is safe to log.** Its message states the reason, the index and a length
   or count, as `not UTF-8: the sequence of 2 octets at index 3 is not continued at index 5`, and holds no character
   and no octet of the text or octets refused, and no refusal has a cause. A caller that shows the input, where it may,

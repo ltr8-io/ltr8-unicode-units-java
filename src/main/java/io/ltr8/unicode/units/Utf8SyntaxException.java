@@ -21,6 +21,7 @@ public final class Utf8SyntaxException extends IllegalArgumentException {
      * byte sequences (§3.9, Table 3-7) it fails first, reading its octets in order. These are Python's three, and Rust's
      * {@code Utf8Error} tells the same three apart. An overlong form, a surrogate and a value past U+10FFFF are no
      * reason of their own: each is refused at the octet the table first refuses.
+     * A minor version may add a reason; a caller that matches every reason keeps a default arm.
      */
     public enum Reason {
 
