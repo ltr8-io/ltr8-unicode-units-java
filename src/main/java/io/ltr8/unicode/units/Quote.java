@@ -190,15 +190,27 @@ public final class Quote {
     }
 
     // The quotation and the escape share these writes: each writes the first `bound` code points of its range, escaped
-    // by append, and answers the index after the last it read, so that a quotation knows whether more follow. They
-    // read every unit or octet they write, so none skips ASCII.
+    // by append, and answers the index after the last it read, so that a quotation knows whether more follow. Only a
+    // String's write appends each run written as itself in one call, which copies it whole: the JDK reads any other
+    // CharSequence through charAt a second time, measured slower than appending each code point, and StringBuilder
+    // appends no octets. The run is scanned by a loop of its own, which compiles faster than one that also escapes.
 
     private static int write(StringBuilder out, String text, int from, int to, int bound) {
         int i = from;
-        for (int n = 0; n < bound && i < to; n++) {
-            int c = Sequences.codePointAt(text, i, to);
-            i += Character.charCount(c);
-            append(out, c);
+        int n = 0;
+        while (n < bound && i < to) {
+            int run = i;
+            int c = 0;
+            while (n < bound && i < to && !escaped(c = Sequences.codePointAt(text, i, to))) {
+                i += Character.charCount(c);
+                n++;
+            }
+            out.append(text, run, i);
+            if (n < bound && i < to) {
+                escape(out, c);
+                i += Character.charCount(c);
+                n++;
+            }
         }
         return i;
     }
@@ -248,9 +260,11 @@ public final class Quote {
      * version: a text would be quoted one way on one JDK and another on the next, and differently in each port.
      */
     private static boolean escaped(int codePoint) {
-        return codePoint < 0x20 || codePoint >= 0x7F && codePoint <= 0x9F || codePoint == '"' || codePoint == '\\'
-                || codePoint == 0x2028 || codePoint == 0x2029 || codePoint >= 0xD800 && codePoint <= 0xDFFF
-                || isInvisible(codePoint);
+        if (codePoint < 0x7F) {
+            return codePoint < 0x20 || codePoint == '"' || codePoint == '\\';
+        }
+        return codePoint <= 0x9F || codePoint == 0x2028 || codePoint == 0x2029
+                || codePoint >= 0xD800 && codePoint <= 0xDFFF || isInvisible(codePoint);
     }
 
     /**
