@@ -2,7 +2,7 @@
 
 What each version of `io.ltr8:ltr8-unicode-units` changed. The versions are the project's, the same in every port.
 
-## Unreleased
+## 1.0.0 - 2026-12-15
 
 The first release. It measures a text, or the text UTF-8 octets encode, in code points, UTF-8
 octets and UTF-16 units and against a bound, finds a text's first lone surrogate, judges and
