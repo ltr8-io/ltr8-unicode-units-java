@@ -22,8 +22,8 @@ class AgreementTest {
             0xDF, 0xE0, 0xE1, 0xEC, 0xED, 0xEE, 0xEF, 0xF0, 0xF1, 0xF3, 0xF4, 0xF5, 0xF7, 0xF8, 0xFF};
 
     /** ASCII, two and three octets, both halves of a pair, and the surrogates beside them. */
-    private static final char[] UNITS = {'a', 'z', '\u007F', '\u0080', 'é', '߿', 'ࠀ', '€',
-            '�', '￿', '\uD800', '\uD83D', '\uDBFF', '\uDC00', '\uDE00', '\uDFFF'};
+    private static final char[] UNITS = {'a', 'z', '\u007F', '\u0080', 'é', '\u07FF', '\u0800', '€',
+            '\uFFFD', '\uFFFF', '\uD800', '\uD83D', '\uDBFF', '\uDC00', '\uDE00', '\uDFFF'};
 
     private final SplittableRandom random = new SplittableRandom(0x1F600);
 

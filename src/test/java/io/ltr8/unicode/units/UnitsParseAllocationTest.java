@@ -224,7 +224,7 @@ class UnitsParseAllocationTest {
     void quote() {
         AllocationProbe.Ledger ledger = ledger("Quote");
         String plain = "café au lait";
-        String escaped = "a\tb​c";
+        String escaped = "a\tb\u200Bc";
         String latin = "naïve café, " + "x".repeat(60);
         byte[] latinOctets = latin.getBytes(StandardCharsets.UTF_8);
         StringBuilder latinBuilder = new StringBuilder(latin);
