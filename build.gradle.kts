@@ -95,7 +95,7 @@ publishing {
                 description.set(
                     "Text measured in code points, UTF-8 octets and UTF-16 units, UTF-8 judged, and quoted"
                 )
-                url.set("https://github.com/ltr8-io/ltr8-unicode-units-java")
+                url.set("https://ltr8.io/unicode-units/java/")
                 licenses {
                     license {
                         name.set("The Apache License, Version 2.0")
