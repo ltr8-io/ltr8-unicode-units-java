@@ -30,7 +30,8 @@ public final class Quote {
      * the only kind a quotation meets), the invisible characters of {@code INVISIBLE}, and {@code "} and
      * <code>&#92;</code>, so that the quotation reads back as one. An escape is <code>&#92;uXXXX</code>, four
      * uppercase hexadecimal digits, or <code>&#92;u{XXXXX}</code> for a code point beyond the Basic Multilingual
-     * Plane. Every other character is written as it is. Every {@code ltr8-*} library quotes by this rule.
+     * Plane. Every other character is written as it is. It is the rule the {@code ltr8-*} libraries are built to
+     * quote by.
      *
      * <p>The set does not change with Unicode, and no runtime is asked: a text is quoted alike by every runtime and
      * every port. An invisible character Unicode assigns later outside the ranges it reserves for them is written as

@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** {@link Quote#of}, the rule every {@code ltr8} library quotes refused text by. */
+/** {@link Quote#of}, the rule the {@code ltr8} libraries are built to quote refused text by. */
 class QuoteTest {
 
     /**

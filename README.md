@@ -3,8 +3,8 @@
 ltr8-unicode-units is what a parser needs to know about a text before it reads a format in it: how long the text is
 in code points, UTF-8 octets or UTF-16 units, whether it is within a bound, whether octets are UTF-8 (and if not,
 why and where), where a code point's index falls in UTF-16 units or octets and back, and how to quote a text it
-refused in an error message. It works over UTF-16 (`CharSequence`) and UTF-8 (`byte[]`, `ByteBuffer`) alike, and
-every other `ltr8` library builds on it.
+refused in an error message. It works over UTF-16 (`CharSequence`) and UTF-8 (`byte[]`, `ByteBuffer`) alike, and it
+is built for the other `ltr8` libraries to build on.
 
 It is the Java port of the ltr8-unicode-units project, one library in several languages, whose hub is
 [ltr8-io/ltr8-unicode-units](https://github.com/ltr8-io/ltr8-unicode-units). The documentation of the ltr8 libraries
@@ -22,7 +22,8 @@ The coordinates are `io.ltr8:ltr8-unicode-units`.
 
 `s.getBytes(UTF_8).length` allocates the whole encoding to learn one number, and writes `?`, one octet, for a lone
 surrogate. `new String(bytes, UTF_8)` replaces what is not UTF-8 with U+FFFD and says nothing. A `CharsetDecoder` set
-to `REPORT` refuses, but reports only a malformed length: not the reason, nor where the sequence began.
+to `REPORT` refuses, and its input's position is where the refused sequence began, but it names no reason, and for a
+surrogate's encoding, `ED A0 80`, it reports three octets malformed where Unicode's maximal subpart is one.
 
 ## What it holds
 
@@ -49,7 +50,7 @@ Each class but `Quote` is named by the unit it counts. Each takes a `CharSequenc
   sequence refused, and its `length()` is the octets of that sequence's maximal subpart, so a caller can resume at
   `index() + length()`. All three are the contract; the message, which names an overlong form, a surrogate or a value
   past U+10FFFF where that is what the octets begin, may change. `Utf8.read` hands the same three to a
-  `Utf8Refusal` in place of throwing, as every `ltr8` library's refusal function is handed its reason and index, and
+  `Utf8Refusal` in place of throwing, the form of refusal function the `ltr8` libraries are built to share, and
   nothing is caught; `Utf8Refusal.throwing()` is the one place the exception is built.
 - **Measuring never refuses.** Over UTF-16 a lone surrogate counts as the one code point it is, and as U+FFFD's three
   octets in UTF-8: so `Utf8.length` is not `getBytes(UTF_8).length` where the text holds one, and a caller that must
@@ -74,8 +75,8 @@ Each class but `Quote` is named by the unit it counts. Each takes a `CharSequenc
   combining grapheme joiner), with the ranges Unicode reserves for invisible characters it has yet to assign. The
   set is frozen: it does not change with Unicode and is never asked of the runtime, so every runtime and port quotes
   a text alike. Octets are quoted as the text their UTF-8 encodes, each maximal subpart of an ill-formed sequence as
-  one U+FFFD. Every `ltr8` library quotes refused text by this rule. A quotation is a contract between the ports at
-  one version, which the hub's conformance cases hold; a minor release may change it.
+  one U+FFFD. It is the rule the `ltr8` libraries are built to quote refused text by. A quotation is a contract
+  between the ports at one version, which the hub's conformance cases hold; a minor release may change it.
 - **An index converts both ways, and one inside a character answers that character.** A Java index counts UTF-16
   units, and one into octets counts octets, where what a person reads states code points: `Utf16.index` and
   `Utf8.index` turn a code-point index into the unit index its code point begins at, and `CodePoints.index` turns
