@@ -16,8 +16,8 @@ import java.nio.ByteOrder;
  * octet and one broken at its fourth both break {@code INVALID_CONTINUATION}. The array and the buffer each have their own
  * copy, a shared one through an interface costing a call per octet.
  *
- * <p>It also holds what more than one public class reads or refuses: what octets decode to, the code point at a
- * UTF-16 index, and a code-point index outside the text.
+ * <p>It also holds what more than one public class reads, writes or refuses: what octets decode to, the code point
+ * at or before a UTF-16 index, a code point's hexadecimal digits, and a code-point index outside the text.
  */
 final class Sequences {
 
@@ -176,6 +176,14 @@ final class Sequences {
         return c;
     }
 
+    static int codePoint(ByteBuffer octets, int i, int length) {
+        int c = octets.get(i) & (length == 1 ? 0x7F : length == 2 ? 0x1F : length == 3 ? 0x0F : 0x07);
+        for (int k = 1; k < length; k++) {
+            c = c << 6 | octets.get(i + k) & 0x3F;
+        }
+        return c;
+    }
+
     /** What the octets decode to, a four-octet sequence counting {@code wide}. */
     static int decoded(byte[] octets, int from, int to, int wide) {
         int count = 0;
@@ -229,6 +237,36 @@ final class Sequences {
         char low;
         return Character.isHighSurrogate(c) && index + 1 < to && Character.isLowSurrogate(low = text.charAt(index + 1))
                 ? Character.toCodePoint(c, low) : c;
+    }
+
+    /**
+     * The code point that ends just before {@code index}: a low surrogate paired with the high one before it only
+     * where that is at or after {@code from}, and a lone surrogate itself.
+     */
+    static int codePointBefore(String text, int from, int index) {
+        char c = text.charAt(index - 1);
+        char high;
+        return Character.isLowSurrogate(c) && index - 2 >= from
+                && Character.isHighSurrogate(high = text.charAt(index - 2)) ? Character.toCodePoint(high, c) : c;
+    }
+
+    static int codePointBeforeOf(CharSequence text, int from, int index) {
+        char c = text.charAt(index - 1);
+        char high;
+        return Character.isLowSurrogate(c) && index - 2 >= from
+                && Character.isHighSurrogate(high = text.charAt(index - 2)) ? Character.toCodePoint(high, c) : c;
+    }
+
+    private static final char[] HEX = "0123456789ABCDEF".toCharArray();
+
+    /** How many hexadecimal digits a code point's name and its escape write: at least four, and no leading zero past. */
+    static int hexDigits(int codePoint) {
+        return codePoint > 0xFFFFF ? 6 : codePoint > 0xFFFF ? 5 : 4;
+    }
+
+    /** The upper-case hexadecimal digit of {@code codePoint} at the 4-bit {@code place}, 0 the lowest. */
+    static char hexDigit(int codePoint, int place) {
+        return HEX[codePoint >> 4 * place & 0xF];
     }
 
     /**

@@ -2,9 +2,10 @@
 
 ltr8-unicode-units is what a parser needs to know about a text before it reads a format in it: how long the text is
 in code points, UTF-8 octets or UTF-16 units, whether it is within a bound, whether octets are UTF-8 (and if not,
-why and where), where a code point's index falls in UTF-16 units or octets and back, and how to quote a text it
-refused in an error message. It works over UTF-16 (`CharSequence`) and UTF-8 (`byte[]`, `ByteBuffer`) alike, and it
-is built for the other `ltr8` libraries to build on.
+why and where), where a code point's index falls in UTF-16 units or octets and back, how to step through a text a
+code point at a time, a code point's `U+` name, and how to quote a text it refused in an error message. It works
+over UTF-16 (`CharSequence`) and UTF-8 (`byte[]`, `ByteBuffer`) alike, and it is built for the other `ltr8`
+libraries to build on.
 
 It is the Java port of the ltr8-unicode-units project, one library in several languages, whose hub is
 [ltr8-io/ltr8-unicode-units](https://github.com/ltr8-io/ltr8-unicode-units). The documentation of the ltr8 libraries
@@ -31,15 +32,18 @@ Each class but `Quote` is named by the unit it counts. Each takes a `CharSequenc
 `byte[]` or a `ByteBuffer` read as UTF-8, whole or over a range `[from, to)`.
 
 - `CodePoints`: a text's length in code points (`length`), whether it is longer or shorter than a bound
-  (`isLongerThan`, `isShorterThan`), the code point at an index within a range (`at`), and the code-point index of a
-  UTF-16 or octet index (`index`).
+  (`isLongerThan`, `isShorterThan`), the code-point index of a UTF-16 or octet index (`index`), stepping by code
+  points through a text's UTF-16 units: the code point at an index and the one that ends just before it (`at`,
+  `before`), and the index just after the one and where the other starts (`next`, `previous`); and a code point's name,
+  `U+` and at least four upper-case hexadecimal digits (`name`).
 - `Utf8`: a text's length in UTF-8 octets (`length`) and its bounds (`isLongerThan`, `isShorterThan`), the octet index
   of a code-point index into octets (`index`); and RFC 3629's UTF-8 judged, checked and decoded (`isValid`, `check`,
   `decode`) from a `byte[]` or a `ByteBuffer`, and read to a value of the caller's or answered by the caller's refusal
   (`read`, with a `Utf8Value` and a `Utf8Refusal`).
 - `Utf16`: the length in UTF-16 units of the text UTF-8 octets decode to (`length`), where a text's first lone
   surrogate is (`loneSurrogateIndex`), and the UTF-16 index of a code-point index (`index`).
-- `Quote`: the quotation a message gives text it refused (`of`).
+- `Quote`: the quotation a message gives text it refused (`of`), and its escapes alone, with no quotes and no bound
+  (`escape`).
 
 ## The rules
 
@@ -77,6 +81,11 @@ Each class but `Quote` is named by the unit it counts. Each takes a `CharSequenc
   a text alike. Octets are quoted as the text their UTF-8 encodes, each maximal subpart of an ill-formed sequence as
   one U+FFFD. It is the rule the `ltr8` libraries are built to quote refused text by. A quotation is a contract
   between the ports at one version, which the hub's conformance cases hold; a minor release may change it.
+  `Quote.escape` writes what the quotation writes between its quotes, of the whole text, so a quotation of 40 code
+  points or fewer is `"`, the escape and `"`. An escape has no bound, so a caller bounds the text it escapes: each
+  UTF-16 unit or octet in is at most six characters out, `\uXXXX` for an ASCII control, `"` or `\`, and over a text
+  for a lone surrogate or any other escaped character of the Basic Multilingual Plane. A pair, or four octets, is at
+  most nine, `\u{XXXXX}`, since no code point escaped is past U+E0FFF.
 - **An index converts both ways, and one inside a character answers that character.** A Java index counts UTF-16
   units, and one into octets counts octets, where what a person reads states code points: `Utf16.index` and
   `Utf8.index` turn a code-point index into the unit index its code point begins at, and `CodePoints.index` turns
@@ -86,6 +95,13 @@ Each class but `Quote` is named by the unit it counts. Each takes a `CharSequenc
   there would replace the fault with one of its own. So a fault at the very start answers 0. An index below 0 or past
   the end is an `IndexOutOfBoundsException`. Over a range `(…, from, to, index)` the UTF-16 or octet index is absolute
   and the code-point index counts from `from`.
+- **A step reads from the index it is given.** `at` and `next` read the code point at an index, `before` and
+  `previous` the one that ends just before it, as `Character.codePointAt`, `codePointBefore` and `offsetByCodePoints`
+  do: a pair is one code point and a lone surrogate is itself. An index between a pair's halves reads the half it
+  meets as itself, so `next` and `previous` always move. `at` and `next` refuse an index below 0 or at the end or past
+  it, `before` and `previous` one of 0 or below or past the end, with an `IndexOutOfBoundsException`. A step's range
+  is on the side it reads toward, `(…, index, to)` or `(…, from, index)`, its index absolute, and a pair is judged
+  within it. `CodePoints.name` refuses a value below 0 or past U+10FFFF with an `IllegalArgumentException`.
 - **A `ByteBuffer` is read by absolute index**, its position and limit untouched: the whole form reads
   `[position, limit)`, and a range is absolute within the limit.
 
@@ -99,6 +115,10 @@ Utf16.loneSurrogateIndex("a\uD800");    // 1
 Utf16.index("😀b", 1);                   // 2, where code point 1 begins
 CodePoints.index("😀b", 2);              // 1; at 1, between the halves, 0
 Quote.of("a\nb");                       // "a\u000Ab", quotes included
+Quote.escape("a\nb");                   // a\u000Ab, every code point, no quotes
+CodePoints.next("😀b", 0);               // 2, past the pair
+CodePoints.before("😀b", 2);             // 0x1F600
+CodePoints.name(0x1F600);               // "U+1F600"
 Utf8.check(octets);                     // Utf8SyntaxException if they are not UTF-8
 Utf8.decode(octets);                    // the same, or the text
 Utf8.isValid(buffer);                   // from position to limit
@@ -117,14 +137,16 @@ stack trace, most of it the stack trace, which grows with the caller's stack: th
 from a frame 103 deep.
 
 A text is read by index and never copied, so a whole text, a range `[from, to)`, a `StringBuilder`, a `byte[]` and a
-heap `ByteBuffer` cost the same. A direct `ByteBuffer` is read in place too, but the JDK's decoder takes an array, so a
-decode or a quotation copies the octets it reads. A decode whose text holds U+FFFD scans the octets, which allocates
-nothing, to tell their own U+FFFD from a substitute. A refused decode has built the JDK's text before the scan refuses
-it, so its figure is what it allocates beyond that text: the exception `check` throws.
+`ByteBuffer` cost the same. A direct `ByteBuffer` is read in place too, but the JDK's decoder takes an array, so a
+decode copies the octets it reads. A decode whose text holds U+FFFD scans the octets, which allocates nothing, to
+tell their own U+FFFD from a substitute. A refused decode has built the JDK's text before the scan refuses it, so its
+figure is what it allocates beyond that text: the exception `check` throws.
 
 | Entry point | Returns | Beyond the value, on success | Refusal, throwing | Refusal, not throwing |
 |---|---|---|---|---|
-| `CodePoints.length`, `isLongerThan`, `isShorterThan` and `at`, of text or octets | `int`, `boolean` | 0 | | |
+| `CodePoints.length`, `isLongerThan` and `isShorterThan`, of text or octets | `int`, `boolean` | 0 | | |
+| `CodePoints.at`, `before`, `next` and `previous`, whole or ranged | `int` | 0 | | |
+| `CodePoints.name` | `String` (48) | 0 | | |
 | `Utf8.length`, `isLongerThan` and `isShorterThan` | `long`, `boolean` | 0 | | |
 | `Utf16.length`, ill-formed octets among them, and `loneSurrogateIndex` | `int` | 0 | | |
 | `Utf16.index`, `Utf8.index` and `CodePoints.index`, of text or octets, ill-formed octets and an index inside a character among them | `int` | 0 | | |
@@ -135,18 +157,18 @@ it, so its figure is what it allocates beyond that text: the exception `check` t
 | the same, octets that encode U+FFFD | `String` (288) | 0; 64 from a direct `ByteBuffer`, its octets copied | | |
 | `Utf8.read` with the caller's functions | what they return | 0 | | 0 |
 | the same with `Utf8Refusal.throwing()` | | | 3,048 | |
-| `Quote.of`: a `String`, a range, a `StringBuilder`, a `byte[]`, a heap `ByteBuffer` | `String` (56 for 12 code points, 88 for 40 of 72 and `...`) | the `StringBuilder` it is written in: 64 for 12 code points, 88 for 72; 96 for 5 with 2 escaped, which grow it once | | |
-| the same, a direct `ByteBuffer` of 72 code points | `String` (88) | 184: the builder, and the 74 octets read, at most 164, copied to an array | | |
+| `Quote.of`: a `String`, a range, a `StringBuilder`, a `byte[]`, a `ByteBuffer` | `String` (56 for 12 code points, 88 for 40 of 72 and `...`) | the `StringBuilder` it is written in: 64 for 12 code points, 88 for 72; 96 for 5 with 2 escaped, which grow it once | | |
+| `Quote.escape`: a `String`, a range, a `StringBuilder` | `String` (56 for 12 code points, 112 for 72) | the `StringBuilder` it is written in, sized for 16 units more than the text: 72 for 12 code points, 128 for 72; 64 for 5 with 2 escaped | | |
+| the same, a `byte[]` or a `ByteBuffer`, 72 code points in 74 octets | `String` (112) | 136: the builder, sized for the octets | | |
 
 The caller's functions measured capture nothing and return a value they hold, as a function written once and bound
 to a constant does; a lambda that captures allocates itself, 16 to 24 bytes, where escape analysis does not remove it.
 
 Measured on JDK 25.0.2 (Oracle HotSpot, 64-bit, arm64), with compressed oops and class pointers and without compact
 object headers, **in the interpreter** (`-Xint`). The interpreter allocates exactly what the bytecode does, the same
-on every run; compiled code only allocates less. Under the JIT a quotation of octets allocates 24 bytes less, and
-every other figure measured the same, a thrown refusal's apart, which follows the caller's stack. So each figure is
-the most a call allocates. Each is the same on JDK 21 and JDK 27, whose default is compact object headers: the
-measurement turns them off, so that one layout is measured.
+on every run; compiled code only allocates less. Under the JIT every figure measured the same, a thrown refusal's
+apart, which follows the caller's stack. So each figure is the most a call allocates. Each is the same on JDK 21 and
+JDK 27, whose default is compact object headers: the measurement turns them off, so that one layout is measured.
 
 `UnitsParseAllocationTest` holds every figure, asserting each exactly. `./gradlew parseAllocation` runs it, and `test`
 runs it.
@@ -246,17 +268,28 @@ not at all but mixed text slower than the count:
 | `CodePoints.index`, a direct `ByteBuffer` | 7.2 / 21 (19-27) | 16 / 300 | 114 (101-161) / 6,194 |
 
 `Quote.of` reads at most 40 code points, so a long text costs it no more than that; most of what it costs is the
-`StringBuilder` and the `String` it makes. The JDK has no call that quotes. In nanoseconds, over mixed text:
+`StringBuilder` and the `String` it makes. `Quote.escape` writes the whole text, so its cost grows with the text. The
+JDK has no call that quotes or escapes. In nanoseconds, over mixed text:
 
-| | 16 octets | 4 KiB |
-|---|---|---|
-| a `String` | 117 | 340 |
-| a `StringBuilder` | 113 | 316 |
-| a `byte[]` | 95 | 287 |
-| a direct `ByteBuffer` | 110 | 291 |
+| | `Quote.of`, 16 octets | 4 KiB | `Quote.escape`, 16 octets | 4 KiB |
+|---|---|---|---|---|
+| a `String` | 100 | 260 | 94 | 14,479 |
+| a `StringBuilder` | 122 | 340 | 110 | 18,496 |
+| a `byte[]` | 97 | 318 | 102 | 16,919 |
+| a direct `ByteBuffer` | 103 | 354 | 104 | 17,771 |
 
-`CodePoints.at` is 3.4 ns over a `String` and 3.1 over a `StringBuilder`, against the JDK's `String.codePointAt`,
-2.7, and `Character.codePointAt`, 2.6.
+The steps, in nanoseconds, each asked at indexes spread through mixed text of 256 octets, beside the JDK's nearest.
+The JDK's `Character` calls were measured over a `StringBuilder` reached by every type, as the steps were:
+
+| | a `String` | a `StringBuilder` | the JDK |
+|---|---|---|---|
+| `CodePoints.at(text, index)` | 2.9 | 2.8 | `String.codePointAt` 2.7, `Character.codePointAt` 2.6 |
+| `CodePoints.at(text, index, to)` | 2.9 | 2.8 | |
+| `CodePoints.next` | 3.3 | 3.0 | `Character.offsetByCodePoints(text, index, 1)` 2.3 |
+| `CodePoints.before` | 2.9 | 2.8 | `String.codePointBefore` 2.5, `Character.codePointBefore` 2.5 |
+| `CodePoints.previous` | 3.0 | 2.9 | `Character.offsetByCodePoints(text, index, -1)` 2.5 |
+
+`CodePoints.name` is 4.0 ns a call, against 80 for the JDK's `String.format("U+%04X", codePoint)`.
 
 ## Building
 

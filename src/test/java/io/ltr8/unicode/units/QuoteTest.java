@@ -11,8 +11,10 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** {@link Quote#of}, the rule the {@code ltr8} libraries are built to quote refused text by. */
+/** {@link Quote#of}, the rule the {@code ltr8} libraries are built to quote refused text by, and {@link Quote#escape}. */
 class QuoteTest {
+
+    private static final String PAIR = "\uD83D\uDE00";
 
     /**
      * One character of each escaped category -- Cc (U+0007, U+0085), Cf (U+200B, U+E0001), Zl, Zp, and Cs (a lone
@@ -122,5 +124,73 @@ class QuoteTest {
             assertEquals(1, buffer.position());
             assertEquals(grins.length, buffer.limit());
         }
+    }
+
+    /** The quotation and the escape share their writes, so a text the bound does not cut is quoted as its escape. */
+    @Test
+    void aQuotationOfFortyCodePointsOrFewerIsItsEscapeInQuotes() {
+        List<String> texts = List.of("", "a", MIXED, "\"\\'", "a".repeat(40), "a".repeat(39) + PAIR,
+                "\uD83D", "\u2065\uFFF0\uDB43\uDFFF\uDB40\uDD00");
+        for (String text : texts) {
+            String quoted = "\"" + Quote.escape(text) + "\"";
+            assertEquals(Quote.of(text), quoted, text);
+            assertEquals(Quote.of(new StringBuilder(text)), "\"" + Quote.escape(CharBuffer.wrap(text)) + "\"", text);
+            if (Utf16.loneSurrogateIndex(text) < 0) {
+                byte[] octets = text.getBytes(StandardCharsets.UTF_8);
+                assertEquals(Quote.of(octets), "\"" + Quote.escape(octets) + "\"", text);
+                assertEquals(Quote.of(ByteBuffer.wrap(octets)), "\"" + Quote.escape(direct(octets)) + "\"", text);
+            }
+        }
+        // Every code point, alone: the frozen set escaped alike by both.
+        for (int c = 0; c <= Character.MAX_CODE_POINT; c++) {
+            String text = Character.toString(c);
+            if (!Quote.of(text).equals("\"" + Quote.escape(text) + "\"")) {
+                assertEquals(Quote.of(text), "\"" + Quote.escape(text) + "\"", String.format("U+%04X", c));
+            }
+        }
+    }
+
+    @Test
+    void anEscapeHasNoBoundAndNoQuotes() {
+        assertEquals("\\u0007" + "a".repeat(1 << 20), Quote.escape(LONG));
+        assertEquals("\\u0007" + "a".repeat(1 << 20), Quote.escape(new StringBuilder(LONG)));
+        assertEquals(QUOTED.substring(1, QUOTED.length() - 1), Quote.escape(MIXED));
+        assertEquals("", Quote.escape(""));
+        assertEquals("bc", Quote.escape("abcd", 1, 3));
+        assertEquals("\\uD83D", Quote.escape("a" + PAIR, 1, 2));
+        assertThrows(IndexOutOfBoundsException.class, () -> Quote.escape("abc", 2, 4));
+        assertThrows(NullPointerException.class, () -> Quote.escape((CharSequence) null));
+    }
+
+    @Test
+    void octetsAreEscapedAsTheTextTheyEncodeEachBrokenSequenceOneReplacement() {
+        byte[] grins = PAIR.repeat(41).getBytes(StandardCharsets.UTF_8);
+        assertEquals(PAIR.repeat(41), Quote.escape(grins));
+        assertEquals("ab\uFFFDc", Quote.escape(new byte[] {'a', 'b', (byte) 0xFF, 'c'}));
+        assertEquals("\uFFFD\uFFFD\uFFFD!", Quote.escape(new byte[] {(byte) 0xED, (byte) 0xA0, (byte) 0x80, '!'}));
+        assertEquals("\uFFFDA\\u0009", Quote.escape(new byte[] {(byte) 0xE2, (byte) 0x82, 'A', '\t'}));
+        assertEquals("bc", Quote.escape("abcd".getBytes(StandardCharsets.US_ASCII), 1, 3));
+        assertThrows(IndexOutOfBoundsException.class, () -> Quote.escape(new byte[2], 1, 3));
+        assertThrows(NullPointerException.class, () -> Quote.escape((byte[]) null));
+    }
+
+    @Test
+    void aBufferIsEscapedByAbsoluteIndexWithItsPositionAndLimitUntouched() {
+        byte[] grins = ("x" + PAIR.repeat(45)).getBytes(StandardCharsets.UTF_8);
+        ByteBuffer heap = ByteBuffer.allocate(grins.length + 2).position(2).slice().put(grins).flip();
+        ByteBuffer direct = direct(grins);
+        for (ByteBuffer buffer : new ByteBuffer[] {heap, direct, direct.asReadOnlyBuffer()}) {
+            buffer.position(1);
+            assertEquals(PAIR.repeat(45), Quote.escape(buffer));
+            assertEquals("x", Quote.escape(buffer, 0, 1));
+            assertEquals(PAIR, Quote.escape(buffer, 1, 5));
+            assertEquals("\uFFFD", Quote.escape(buffer, 1, 4));
+            assertEquals(1, buffer.position());
+            assertEquals(grins.length, buffer.limit());
+        }
+    }
+
+    private static ByteBuffer direct(byte[] octets) {
+        return ByteBuffer.allocateDirect(octets.length).put(octets).flip();
     }
 }

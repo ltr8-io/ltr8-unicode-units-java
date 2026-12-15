@@ -48,7 +48,7 @@ class PublicSurfaceTest {
     }
 
     @Test
-    void codePointsCountsBoundsStepsAndIndexes() {
+    void codePointsCountsBoundsStepsIndexesAndNames() {
         assertEquals(Set.of("length(CharSequence)", "length(CharSequence,int,int)", "length(byte[])",
                 "length(byte[],int,int)", "length(ByteBuffer)", "length(ByteBuffer,int,int)",
                 "isLongerThan(CharSequence,long)", "isLongerThan(CharSequence,int,int,long)", "isLongerThan(byte[],long)",
@@ -56,7 +56,10 @@ class PublicSurfaceTest {
                 "isLongerThan(ByteBuffer,int,int,long)", "isShorterThan(CharSequence,long)",
                 "isShorterThan(CharSequence,int,int,long)", "isShorterThan(byte[],long)",
                 "isShorterThan(byte[],int,int,long)", "isShorterThan(ByteBuffer,long)",
-                "isShorterThan(ByteBuffer,int,int,long)", "at(CharSequence,int,int)", "index(CharSequence,int)",
+                "isShorterThan(ByteBuffer,int,int,long)", "at(CharSequence,int)", "at(CharSequence,int,int)",
+                "before(CharSequence,int)", "before(CharSequence,int,int)", "next(CharSequence,int)",
+                "next(CharSequence,int,int)", "previous(CharSequence,int)", "previous(CharSequence,int,int)",
+                "name(int)", "index(CharSequence,int)",
                 "index(CharSequence,int,int,int)", "index(byte[],int)", "index(byte[],int,int,int)",
                 "index(ByteBuffer,int)", "index(ByteBuffer,int,int,int)"), publicMembers(CodePoints.class));
     }
@@ -83,9 +86,11 @@ class PublicSurfaceTest {
     }
 
     @Test
-    void quoteQuotes() {
+    void quoteQuotesAndEscapes() {
         assertEquals(Set.of("of(CharSequence)", "of(CharSequence,int,int)", "of(byte[])", "of(byte[],int,int)",
-                "of(ByteBuffer)", "of(ByteBuffer,int,int)"), publicMembers(Quote.class));
+                "of(ByteBuffer)", "of(ByteBuffer,int,int)", "escape(CharSequence)", "escape(CharSequence,int,int)",
+                "escape(byte[])", "escape(byte[],int,int)", "escape(ByteBuffer)", "escape(ByteBuffer,int,int)"),
+                publicMembers(Quote.class));
     }
 
     @Test
