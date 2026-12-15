@@ -4,8 +4,9 @@ import java.nio.ByteBuffer;
 import java.util.Objects;
 
 /**
- * The quotation a message gives text it refused, bounded and escaped by the rule {@link #of(CharSequence)} states, and
- * the escapes alone, unbounded and unquoted ({@link #escape(CharSequence)}).
+ * The quotation a caller's own message gives a text, bounded and escaped by the rule {@link #of(CharSequence)}
+ * states, and the escapes alone, unbounded and unquoted ({@link #escape(CharSequence)}). A refusal of this library
+ * holds nothing of its input, so a caller that shows the input, where it may, quotes it with this.
  *
  * <p>Each method has a whole form and a range form, {@code [from, to)}, which throws
  * {@code IndexOutOfBoundsException} where the range is not within the text. A {@code byte[]} or {@code ByteBuffer} is

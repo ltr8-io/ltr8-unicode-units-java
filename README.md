@@ -3,7 +3,7 @@
 ltr8-unicode-units is what a parser needs to know about a text before it reads a format in it: how long the text is
 in code points, UTF-8 octets or UTF-16 units, whether it is within a bound, whether octets are UTF-8 (and if not,
 why and where), where a code point's index falls in UTF-16 units or octets and back, how to step through a text a
-code point at a time, a code point's `U+` name, and how to quote a text it refused in an error message. It works
+code point at a time, a code point's `U+` name, and how a caller quotes a text in a message of its own. It works
 over UTF-16 (`CharSequence`) and UTF-8 (`byte[]`, `ByteBuffer`) alike, and it is built for the other `ltr8`
 libraries to build on.
 
@@ -42,8 +42,8 @@ Each class but `Quote` is named by the unit it counts. Each takes a `CharSequenc
   (`read`, with a `Utf8Value` and a `Utf8Refusal`).
 - `Utf16`: the length in UTF-16 units of the text UTF-8 octets decode to (`length`), where a text's first lone
   surrogate is (`loneSurrogateIndex`), and the UTF-16 index of a code-point index (`index`).
-- `Quote`: the quotation a message gives text it refused (`of`), and its escapes alone, with no quotes and no bound
-  (`escape`).
+- `Quote`: the quotation a caller's message gives a text (`of`), and its escapes alone, with no quotes and no bound
+  (`escape`). It is the caller's tool: no refusal of this library quotes its input.
 
 ## The rules
 
@@ -52,10 +52,15 @@ Each class but `Quote` is named by the unit it counts. Each takes a `CharSequenc
   `Utf8SyntaxException`. Its `reason()` is which check of the Unicode Standard's Table 3-7 the sequence fails first,
   Python's three: `INVALID_START`, `INVALID_CONTINUATION` or `TRUNCATED`. Its `index()` is the first octet of the
   sequence refused, and its `length()` is the octets of that sequence's maximal subpart, so a caller can resume at
-  `index() + length()`. All three are the contract; the message, which names an overlong form, a surrogate or a value
-  past U+10FFFF where that is what the octets begin, may change. `Utf8.read` hands the same three to a
-  `Utf8Refusal` in place of throwing, the form of refusal function the `ltr8` libraries are built to share, and
-  nothing is caught; `Utf8Refusal.throwing()` is the one place the exception is built.
+  `index() + length()`. All three are the contract; the message is worded from them alone, and may change.
+  `Utf8.read` hands the same three to a `Utf8Refusal` in place of throwing, the form of refusal function the `ltr8`
+  libraries are built to share, and nothing is caught; `Utf8Refusal.throwing()` is the one place the exception is
+  built, and `Utf8Refusal.detail(reason, index, length)` words a refusal as its message does.
+- **A refusal holds nothing of the input, and is safe to log.** Its message states the reason, the index and a length
+  or count, as `not UTF-8: the sequence of 2 octets at index 3 is not continued at index 5`, and holds no character
+  and no octet of the text or octets refused, and no refusal has a cause. A caller that shows the input, where it may,
+  quotes it with `Quote.of`. A refusal of an argument, an index or a value given as a code point, states the
+  argument, which is the caller's own and not the input.
 - **Measuring never refuses.** Over UTF-16 a lone surrogate counts as the one code point it is, and as U+FFFD's three
   octets in UTF-8: so `Utf8.length` is not `getBytes(UTF_8).length` where the text holds one, and a caller that must
   agree with what it writes refuses a lone surrogate first, with `Utf16.loneSurrogateIndex`. Over UTF-8 each maximal
@@ -79,7 +84,7 @@ Each class but `Quote` is named by the unit it counts. Each takes a `CharSequenc
   combining grapheme joiner), with the ranges Unicode reserves for invisible characters it has yet to assign. The
   set is frozen: it does not change with Unicode and is never asked of the runtime, so every runtime and port quotes
   a text alike. Octets are quoted as the text their UTF-8 encodes, each maximal subpart of an ill-formed sequence as
-  one U+FFFD. It is the rule the `ltr8` libraries are built to quote refused text by. A quotation is a contract
+  one U+FFFD. It is the rule the `ltr8` libraries are built to quote by. A quotation is a contract
   between the ports at one version, which the hub's conformance cases hold; a minor release may change it.
   `Quote.escape` writes what the quotation writes between its quotes, of the whole text, so a quotation of 40 code
   points or fewer is `"`, the escape and `"`. An escape has no bound, so a caller bounds the text it escapes: each
@@ -151,12 +156,12 @@ figure is what it allocates beyond that text: the exception `check` throws.
 | `Utf16.length`, ill-formed octets among them, and `loneSurrogateIndex` | `int` | 0 | | |
 | `Utf16.index`, `Utf8.index` and `CodePoints.index`, of text or octets, ill-formed octets and an index inside a character among them | `int` | 0 | | |
 | `Utf8.isValid` | `boolean` | 0 | | 0 |
-| `Utf8.check` | | 0 | 3,048 | |
-| `Utf8.decode`: a `byte[]`, a range, a heap `ByteBuffer` | `String` (288) | 0 | 3,048 beyond the JDK's text, which it builds first | |
-| the same, a direct `ByteBuffer`, whole or ranged | `String` (288) | 64: its octets, copied to an array | 3,112 beyond the JDK's text | |
+| `Utf8.check` | | 0 | 2,920 | |
+| `Utf8.decode`: a `byte[]`, a range, a heap `ByteBuffer` | `String` (288) | 0 | 2,920 beyond the JDK's text, which it builds first | |
+| the same, a direct `ByteBuffer`, whole or ranged | `String` (288) | 64: its octets, copied to an array | 2,984 beyond the JDK's text | |
 | the same, octets that encode U+FFFD | `String` (288) | 0; 64 from a direct `ByteBuffer`, its octets copied | | |
 | `Utf8.read` with the caller's functions | what they return | 0 | | 0 |
-| the same with `Utf8Refusal.throwing()` | | | 3,048 | |
+| the same with `Utf8Refusal.throwing()` | | | 2,920 | |
 | `Quote.of`: a `String`, a range, a `StringBuilder`, a `byte[]`, a `ByteBuffer` | `String` (56 for 12 code points, 88 for 40 of 72 and `...`) | the `StringBuilder` it is written in: 64 for 12 code points, 88 for 72; 96 for 5 with 2 escaped, which grow it once | | |
 | `Quote.escape`: a `String`, a range, a `StringBuilder` | `String` (56 for 12 code points, 112 for 72) | the `StringBuilder` it is written in, sized for 16 units more than the text: 72 for 12 code points, 128 for 72; 64 for 5 with 2 escaped | | |
 | the same, a `byte[]` or a `ByteBuffer`, 72 code points in 74 octets | `String` (112) | 136: the builder, sized for the octets | | |

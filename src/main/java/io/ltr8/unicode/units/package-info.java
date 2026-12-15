@@ -12,8 +12,8 @@
  *       {@link io.ltr8.unicode.units.Utf8Refusal} is handed them.</li>
  *   <li>{@link io.ltr8.unicode.units.Utf16} -- the UTF-16 units UTF-8 octets decode to, a text's first lone
  *       surrogate, and the UTF-16 index of a code-point index.</li>
- *   <li>{@link io.ltr8.unicode.units.Quote} -- the quotation a message gives text it refused, and its escapes alone,
- *       unquoted and unbounded.</li>
+ *   <li>{@link io.ltr8.unicode.units.Quote} -- the quotation a caller's message gives a text, and its escapes
+ *       alone, unquoted and unbounded: a refusal holds nothing of its input, so a caller that shows it quotes it.</li>
  * </ul>
  */
 package io.ltr8.unicode.units;

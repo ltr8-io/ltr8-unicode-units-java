@@ -3,7 +3,7 @@
 A Java library, `io.ltr8.unicode.units`, for what a parser needs to know about a text before it reads a format in
 it: its length in code points, UTF-8 octets and UTF-16 units, whether it is within a bound, whether octets are
 UTF-8 and why not, the index of a code point in UTF-16 units or octets and back, a step by one code point and the
-code point it passes, a code point's `U+` name, and the quotation a message gives a text it refused and its escapes
+code point it passes, a code point's `U+` name, and the quotation a caller's message gives a text and its escapes
 alone. It is the bottom of the ltr8 libraries: it depends on nothing, so that each of them,
 `ltr8-unicode-identifier` included, can take it.
 
@@ -25,6 +25,10 @@ conformance suite (`conformance/`) and each question's name in each language (`d
   that are not UTF-8 are a `Utf8SyntaxException`, and an index outside the text an `IndexOutOfBoundsException`. The
   reason, the index and the length of the maximal subpart are the contract between ports; the message is this port's
   own. A check that answers a boolean, with no exception, may stand beside a read.
+- **A refusal holds nothing of the input, and is safe to log.** Its message, fields and cause hold no character and
+  no octet of the text or octets refused, and no quotation of them: it states the reason, the index and a length or
+  count. A caller that shows the input quotes it with `Quote`, which is the caller's tool. A refusal of an argument
+  the caller gave, a code point or an index, may state it.
 - **A change starts from an issue at the hub**, which commits and pull requests reference as
   `Refs ltr8-io/ltr8-unicode-units#N` and never close: an issue that names ports is closed at the hub, when its fix is
   released in every port it names. No issue is opened in this repository, and no pull request is taken from outside
@@ -221,6 +225,10 @@ Each is easy to break silently; the test that holds it is named.
   builds it, so that what the JDK spends on it cancels. They are of one object layout, which `parseAllocation` sets,
   since JDK 27's default differs, and a thrown refusal's of a stack made up to a fixed depth, since the runner's is
   not. A refusal's message is built without `String.format`, whose `Formatter` allocates differently on each JDK.
+- **A refusal holds nothing of the input**: a refusal of UTF-8 is worded by `Utf8Refusal.detail` from the reason,
+  the index and the length alone, and every exception any public method throws holds no character or octet of its
+  input and has no cause (`RefusalHoldsNothingOfTheInputTest`, which calls every public method with an index outside
+  the text).
 - **The public types and members are those of the hub's `docs/surface.md`** (`PublicSurfaceTest`).
 - **Every case of the hub's suite runs and passes, skipping none**, the count of each family asserted
   (`HubVectorsTest`). An index refused is an `IndexOutOfBoundsException` itself: a subclass, as an array's own, is an

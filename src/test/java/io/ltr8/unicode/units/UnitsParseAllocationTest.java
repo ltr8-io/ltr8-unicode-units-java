@@ -48,7 +48,7 @@ class UnitsParseAllocationTest {
     private static final ByteBuffer REPLACEMENT_DIRECT = direct(REPLACEMENT);
 
     /** What the README states a thrown refusal of these octets costs, and a direct buffer's octets copied. */
-    private static final long REFUSAL_BYTES = 3_048;
+    private static final long REFUSAL_BYTES = 2_920;
     private static final long COPY_BYTES = 64;
 
     /** A value function and a refusal that capture nothing and return what they hold. */

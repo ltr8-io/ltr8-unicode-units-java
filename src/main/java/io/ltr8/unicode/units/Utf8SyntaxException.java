@@ -3,7 +3,9 @@ package io.ltr8.unicode.units;
 /**
  * Thrown when octets are not UTF-8, by {@link Utf8#decode}, {@link Utf8#check} and {@link Utf8Refusal#throwing()}.
  * {@link #reason()}, {@link #index()} and {@link #length()} say what was wrong and where, and are the contract; the
- * message is for reading, and may change.
+ * message is for reading, and may change. The message is worded from those three alone and holds nothing of the
+ * octets, and the exception has no cause, so it is safe to log: a caller that shows the octets quotes them with
+ * {@link Quote}.
  *
  * <p>The index is of the first octet of the sequence refused, whichever of its octets broke the rule, into the
  * caller's array, or the buffer's absolute index for a {@code ByteBuffer}. The length is of the sequence's maximal
@@ -18,7 +20,7 @@ public final class Utf8SyntaxException extends IllegalArgumentException {
      * Why a sequence is not RFC 3629's UTF-8: which of the three checks of the Unicode Standard's table of well-formed
      * byte sequences (§3.9, Table 3-7) it fails first, reading its octets in order. These are Python's three, and Rust's
      * {@code Utf8Error} tells the same three apart. An overlong form, a surrogate and a value past U+10FFFF are no
-     * reason of their own: each is refused at the octet the table first refuses, and the message names it.
+     * reason of their own: each is refused at the octet the table first refuses.
      */
     public enum Reason {
 
@@ -45,35 +47,6 @@ public final class Utf8SyntaxException extends IllegalArgumentException {
         this.index = index;
         this.length = length;
     }
-
-    /** {@code lead} is the octet at the index, and {@code next} the one after the subpart, or -1 where there is none. */
-    static String words(Reason reason, int index, int length, int lead, int next) {
-        String octet = "not UTF-8: " + hex(lead) + " at index " + index;
-        return switch (reason) {
-            case INVALID_START -> octet + (lead < 0xC0 ? " continues a sequence, and none begins before it"
-                    : lead < 0xC2 ? " can begin only an overlong form, longer than its value needs"
-                    : lead < 0xF8 ? " can begin only a value past U+10FFFF, the last code point"
-                    : " is never in UTF-8");
-            // The second octet within 0x80 to 0xBF and still refused: the lead's narrower range is the reason.
-            case INVALID_CONTINUATION -> length == 1 && next >= 0x80 && next <= 0xBF
-                    ? octet + switch (lead) {
-                        case 0xE0, 0xF0 -> " begins an overlong form, longer than its value needs";
-                        case 0xED -> " begins a surrogate code point, which UTF-8 does not encode";
-                        default -> " begins a value past U+10FFFF, the last code point";
-                    }
-                    : octet + " begins a sequence that " + hex(next) + " at index " + (index + length)
-                            + " does not continue";
-            case TRUNCATED -> octet + " begins a sequence the input ends inside";
-        };
-    }
-
-    // Not String.format: its Formatter allocates a different amount on each JDK, and a refusal's cost is a figure the
-    // README states.
-    private static String hex(int octet) {
-        return "0x" + HEX.charAt(octet >> 4) + HEX.charAt(octet & 0xF);
-    }
-
-    private static final String HEX = "0123456789ABCDEF";
 
     /** Why the octets were refused. */
     public Reason reason() {

@@ -104,8 +104,7 @@ class PublicSurfaceTest {
     @Test
     void theFunctionsAReadTakesAreFunctionalOnTheirOneMethod() {
         assertEquals(Set.of("value(Object,int,int)"), publicMembers(Utf8Value.class));
-        assertEquals(Set.of("refuse(Object,int,int,Reason,int,int)", "throwing()",
-                "detail(byte[],int,int,Reason,int,int)", "detail(ByteBuffer,int,int,Reason,int,int)"),
+        assertEquals(Set.of("refuse(Object,int,int,Reason,int,int)", "throwing()", "detail(Reason,int,int)"),
                 publicMembers(Utf8Refusal.class));
         assertTrue(Utf8Value.class.isAnnotationPresent(FunctionalInterface.class));
         assertTrue(Utf8Refusal.class.isAnnotationPresent(FunctionalInterface.class));
