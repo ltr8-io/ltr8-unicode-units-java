@@ -1,7 +1,6 @@
 package io.ltr8.unicode.units;
 
 import io.ltr8.unicode.units.Utf8SyntaxException.Reason;
-import java.nio.ByteBuffer;
 import java.util.Objects;
 
 /**
@@ -37,37 +36,19 @@ public interface Utf8Refusal<S, T> {
     }
 
     /**
-     * What is wrong with {@code octets} over {@code [from, to)}, refused for {@code reason} at {@code index} with a
-     * subpart of {@code length}, as a {@link Utf8SyntaxException}'s message words it.
+     * What is wrong with octets refused for {@code reason} at {@code index} with a subpart of {@code length}, as a
+     * {@link Utf8SyntaxException}'s message words it: from the three numbers alone, so that it holds nothing of the
+     * octets and is safe to log.
      *
-     * @throws IndexOutOfBoundsException if the range is not within the array, or the subpart, {@code length} octets
-     *                                   and at least one from {@code index}, is not within the range
-     * @throws NullPointerException      if {@code octets} or {@code reason} is null
+     * @throws NullPointerException if {@code reason} is null
      */
-    static String detail(byte[] octets, int from, int to, Reason reason, int index, int length) {
-        checkSubpart(Objects.requireNonNull(octets, "octets").length, from, to, index, length);
-        return Utf8SyntaxException.words(Objects.requireNonNull(reason, "reason"), index, length,
-                octets[index] & 0xFF, index + length < to ? octets[index + length] & 0xFF : -1);
-    }
-
-    /**
-     * {@link #detail(byte[], int, int, Reason, int, int)} of a buffer's octets, by absolute index.
-     *
-     * @throws IndexOutOfBoundsException if the range is not within the buffer's limit, or the subpart, {@code length}
-     *                                   octets and at least one from {@code index}, is not within the range
-     * @throws NullPointerException      if {@code octets} or {@code reason} is null
-     */
-    static String detail(ByteBuffer octets, int from, int to, Reason reason, int index, int length) {
-        checkSubpart(Objects.requireNonNull(octets, "octets").limit(), from, to, index, length);
-        return Utf8SyntaxException.words(Objects.requireNonNull(reason, "reason"), index, length,
-                octets.get(index) & 0xFF, index + length < to ? octets.get(index + length) & 0xFF : -1);
-    }
-
-    private static void checkSubpart(int octets, int from, int to, int index, int length) {
-        Objects.checkFromToIndex(from, to, octets);
-        if (length < 1 || index < from || index > to - length) {
-            throw new IndexOutOfBoundsException(
-                    "a subpart of " + length + " at index " + index + " is not within [" + from + ", " + to + ")");
-        }
+    static String detail(Reason reason, int index, int length) {
+        return switch (Objects.requireNonNull(reason, "reason")) {
+            case INVALID_START -> "not UTF-8: the octet at index " + index + " begins no sequence";
+            case INVALID_CONTINUATION -> "not UTF-8: the sequence of " + (length == 1 ? "an octet" : length + " octets")
+                    + " at index " + index + " is not continued at index " + (index + length);
+            case TRUNCATED -> "not UTF-8: the octets end inside the sequence of "
+                    + (length == 1 ? "an octet" : length + " octets") + " at index " + index;
+        };
     }
 }
