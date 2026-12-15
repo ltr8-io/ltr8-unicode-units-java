@@ -1,11 +1,11 @@
 package io.ltr8.unicode.units;
 
 import java.nio.ByteBuffer;
-import java.util.Locale;
 import java.util.Objects;
 
 /**
- * The quotation a message gives text it refused, bounded and escaped by the rule {@link #of(CharSequence)} states.
+ * The quotation a message gives text it refused, bounded and escaped by the rule {@link #of(CharSequence)} states, and
+ * the escapes alone, unbounded and unquoted ({@link #escape(CharSequence)}).
  *
  * <p>Each method has a whole form and a range form, {@code [from, to)}, which throws
  * {@code IndexOutOfBoundsException} where the range is not within the text. A {@code byte[]} or {@code ByteBuffer} is
@@ -16,8 +16,6 @@ public final class Quote {
 
     /** How many code points {@link #of} writes before it writes {@code ...} instead of the rest. */
     static final int BOUND = 40;
-
-    private static final char[] HEX = "0123456789ABCDEF".toCharArray();
 
     private Quote() {
     }
@@ -52,19 +50,9 @@ public final class Quote {
      */
     public static String of(CharSequence text, int from, int to) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length());
-        // At most twice the bound read, so one loop over CharSequence serves every type.
         StringBuilder out = new StringBuilder(Math.min(to - from, BOUND) + 5).append('"');
-        int i = from;
-        for (int n = 0; n < BOUND && i < to; n++) {
-            int c = Sequences.codePointOf(text, i, to);
-            i += Character.charCount(c);
-            if (escaped(c)) {
-                escape(out, c);
-            } else {
-                out.appendCodePoint(c);
-            }
-        }
-        return out.append(i < to ? "...\"" : "\"").toString();
+        int end = text instanceof String s ? write(out, s, from, to, BOUND) : write(out, text, from, to, BOUND);
+        return quoted(out, end < to);
     }
 
     /**
@@ -86,18 +74,7 @@ public final class Quote {
     public static String of(byte[] octets, int from, int to) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(octets, "octets").length);
         StringBuilder out = new StringBuilder(Math.min(to - from, BOUND) + 5).append('"');
-        int i = from;
-        for (int n = 0; n < BOUND && i < to; n++) {
-            int length = octets[i] >= 0 ? 1 : Sequences.length(octets, i, to);
-            int c = length > 0 ? Sequences.codePoint(octets, i, length) : 0xFFFD;
-            i += length > 0 ? length : Sequences.subpart(octets, i, to);
-            if (escaped(c)) {
-                escape(out, c);
-            } else {
-                out.appendCodePoint(c);
-            }
-        }
-        return out.append(i < to ? "...\"" : "\"").toString();
+        return quoted(out, write(out, octets, from, to, BOUND) < to);
     }
 
     /**
@@ -120,11 +97,147 @@ public final class Quote {
         if (octets.hasArray()) {
             return of(octets.array(), octets.arrayOffset() + from, octets.arrayOffset() + to);
         }
-        // The bound's code points are at most four octets each, and the last may need three more to be judged; past
-        // those, the octets copied are more than the quotation reads, so it still ends in "...".
-        byte[] head = new byte[Math.min(to - from, 4 * BOUND + 4)];
-        octets.get(from, head);
-        return of(head, 0, head.length);
+        StringBuilder out = new StringBuilder(Math.min(to - from, BOUND) + 5).append('"');
+        return quoted(out, write(out, octets, from, to, BOUND) < to);
+    }
+
+    private static String quoted(StringBuilder out, boolean more) {
+        return out.append(more ? "...\"" : "\"").toString();
+    }
+
+    /**
+     * What {@link #of(CharSequence)} writes of {@code text} between its quotes, of the whole text: each code point
+     * escaped or written as itself by the same frozen set, with no {@code "} about it, no bound and no {@code ...}. So
+     * the quotation of a text of 40 code points or fewer is {@code "}, its escape and {@code "}.
+     *
+     * @throws NullPointerException if {@code text} is null
+     */
+    public static String escape(CharSequence text) {
+        return escape(text, 0, text.length());
+    }
+
+    /**
+     * {@code text[from, to)} escaped as {@link #escape(CharSequence)} escapes a whole text.
+     *
+     * @throws IndexOutOfBoundsException if the range is not within the text
+     * @throws NullPointerException      if {@code text} is null
+     */
+    public static String escape(CharSequence text, int from, int to) {
+        Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length());
+        StringBuilder out = new StringBuilder(capacity(to - from));
+        if (text instanceof String s) {
+            write(out, s, from, to, Integer.MAX_VALUE);
+        } else {
+            write(out, text, from, to, Integer.MAX_VALUE);
+        }
+        return out.toString();
+    }
+
+    /**
+     * {@code octets} read as UTF-8 and escaped as {@link #escape(CharSequence)} escapes a text, each maximal subpart of
+     * an ill-formed sequence read as one U+FFFD, which is written as itself.
+     *
+     * @throws NullPointerException if {@code octets} is null
+     */
+    public static String escape(byte[] octets) {
+        return escape(octets, 0, octets.length);
+    }
+
+    /**
+     * {@code octets[from, to)} escaped as {@link #escape(byte[])} escapes a whole array.
+     *
+     * @throws IndexOutOfBoundsException if the range is not within the array
+     * @throws NullPointerException      if {@code octets} is null
+     */
+    public static String escape(byte[] octets, int from, int to) {
+        Objects.checkFromToIndex(from, to, Objects.requireNonNull(octets, "octets").length);
+        StringBuilder out = new StringBuilder(capacity(to - from));
+        write(out, octets, from, to, Integer.MAX_VALUE);
+        return out.toString();
+    }
+
+    /**
+     * The buffer's octets from its position to its limit, escaped as {@link #escape(byte[])} escapes an array.
+     *
+     * @throws NullPointerException if {@code octets} is null
+     */
+    public static String escape(ByteBuffer octets) {
+        return escape(octets, octets.position(), octets.limit());
+    }
+
+    /**
+     * The buffer's octets at absolute indices {@code [from, to)}, escaped as {@link #escape(byte[])} escapes an array.
+     *
+     * @throws IndexOutOfBoundsException if the range is not within the buffer's limit
+     * @throws NullPointerException      if {@code octets} is null
+     */
+    public static String escape(ByteBuffer octets, int from, int to) {
+        Objects.checkFromToIndex(from, to, Objects.requireNonNull(octets, "octets").limit());
+        if (octets.hasArray()) {
+            return escape(octets.array(), octets.arrayOffset() + from, octets.arrayOffset() + to);
+        }
+        StringBuilder out = new StringBuilder(capacity(to - from));
+        write(out, octets, from, to, Integer.MAX_VALUE);
+        return out.toString();
+    }
+
+    /** Room for a few escapes beyond the text's own length, each at most eight units more than it replaces. */
+    private static int capacity(int units) {
+        return Math.min(units, Integer.MAX_VALUE - 16) + 16;
+    }
+
+    // The quotation and the escape share these writes: each writes the first `bound` code points of its range, escaped
+    // by append, and answers the index after the last it read, so that a quotation knows whether more follow. They
+    // read every unit or octet they write, so none skips ASCII.
+
+    private static int write(StringBuilder out, String text, int from, int to, int bound) {
+        int i = from;
+        for (int n = 0; n < bound && i < to; n++) {
+            int c = Sequences.codePointAt(text, i, to);
+            i += Character.charCount(c);
+            append(out, c);
+        }
+        return i;
+    }
+
+    private static int write(StringBuilder out, CharSequence text, int from, int to, int bound) {
+        int i = from;
+        for (int n = 0; n < bound && i < to; n++) {
+            int c = Sequences.codePointOf(text, i, to);
+            i += Character.charCount(c);
+            append(out, c);
+        }
+        return i;
+    }
+
+    private static int write(StringBuilder out, byte[] octets, int from, int to, int bound) {
+        int i = from;
+        for (int n = 0; n < bound && i < to; n++) {
+            int length = octets[i] >= 0 ? 1 : Sequences.length(octets, i, to);
+            int c = length > 0 ? Sequences.codePoint(octets, i, length) : 0xFFFD;
+            i += length > 0 ? length : Sequences.subpart(octets, i, to);
+            append(out, c);
+        }
+        return i;
+    }
+
+    private static int write(StringBuilder out, ByteBuffer octets, int from, int to, int bound) {
+        int i = from;
+        for (int n = 0; n < bound && i < to; n++) {
+            int length = octets.get(i) >= 0 ? 1 : Sequences.length(octets, i, to);
+            int c = length > 0 ? Sequences.codePoint(octets, i, length) : 0xFFFD;
+            i += length > 0 ? length : Sequences.subpart(octets, i, to);
+            append(out, c);
+        }
+        return i;
+    }
+
+    private static void append(StringBuilder out, int codePoint) {
+        if (escaped(codePoint)) {
+            escape(out, codePoint);
+        } else {
+            out.appendCodePoint(codePoint);
+        }
     }
 
     /**
@@ -163,13 +276,13 @@ public final class Quote {
     }
 
     private static void escape(StringBuilder out, int codePoint) {
-        out.append("\\u");
-        if (codePoint > 0xFFFF) {
-            out.append('{').append(Integer.toHexString(codePoint).toUpperCase(Locale.ROOT)).append('}');
-            return;
+        int digits = Sequences.hexDigits(codePoint);
+        out.append(digits == 4 ? "\\u" : "\\u{");
+        for (int place = digits - 1; place >= 0; place--) {
+            out.append(Sequences.hexDigit(codePoint, place));
         }
-        for (int shift = 12; shift >= 0; shift -= 4) {
-            out.append(HEX[(codePoint >> shift) & 0xF]);
+        if (digits > 4) {
+            out.append('}');
         }
     }
 }

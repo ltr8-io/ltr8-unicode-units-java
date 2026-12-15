@@ -5,11 +5,14 @@ import java.util.Objects;
 
 /**
  * Code points: how many a text holds, or UTF-8 octets decode to, whether that is more or fewer than a bound, the
- * one at an index, and the code-point index of a UTF-16 or octet index.
+ * one at or before a UTF-16 index and the index a step by one reaches, the code-point index of a UTF-16 or octet
+ * index, and a code point's name.
  *
- * <p>Each method but {@link #at} has a whole form and a range form, {@code [from, to)}, which throws
- * {@code IndexOutOfBoundsException} where the range is not within the text. A {@code byte[]} or {@code ByteBuffer} is
- * read as UTF-8; a {@code ByteBuffer} by absolute index, its position and limit untouched, its whole form reading
+ * <p>Each method that reads a text has a whole form and a range form, which throws
+ * {@code IndexOutOfBoundsException} where the range is not within the text: {@code [from, to)}, or for a step, the
+ * side it reads toward, {@code [index, to)} for {@link #at} and {@link #next} and {@code [from, index)} for
+ * {@link #before} and {@link #previous}, its index absolute. A {@code byte[]} or {@code ByteBuffer} is read as UTF-8;
+ * a {@code ByteBuffer} by absolute index, its position and limit untouched, its whole form reading
  * {@code [position, limit)} and its range form taking absolute indices within its limit.
  *
  * <p>Nothing here refuses ill-formed text: over UTF-16 a lone surrogate counts as the one code point it is; over UTF-8
@@ -305,17 +308,145 @@ public final class CodePoints {
         return wanted;
     }
 
+    // A step reads from the index it is given, a half of a pair included, and is not the index conversion's rounding:
+    // a loop that steps from wherever it stands must move, and answering the pair from its low half would step back.
+
     /**
-     * The code point at {@code index}: a high surrogate paired with the low one after it only where that is before
-     * {@code to}, and a lone surrogate itself.
+     * The code point at the UTF-16 index {@code index}: a high surrogate and the low one after it are one code point,
+     * and a surrogate that pairs with none, or a low one {@code index} stands on between a pair's halves, is itself.
+     * {@link Character#codePointAt(CharSequence, int)} answers the same.
      *
-     * @throws IndexOutOfBoundsException if {@code index} is not before {@code to}, or {@code to} is past the text
+     * @throws IndexOutOfBoundsException if {@code index} is below 0, or at or past the text's length
+     * @throws NullPointerException      if {@code text} is null
+     */
+    public static int at(CharSequence text, int index) {
+        return at(text, index, text.length());
+    }
+
+    /**
+     * The code point at {@code index}, as {@link #at(CharSequence, int)} reads it from {@code text[index, to)}: a high
+     * surrogate pairs with the low one after it only where that is before {@code to}.
+     *
+     * @throws IndexOutOfBoundsException if {@code index} is below 0 or not before {@code to}, or {@code to} is past
+     *                                   the text
      * @throws NullPointerException      if {@code text} is null
      */
     public static int at(CharSequence text, int index, int to) {
-        Objects.checkFromToIndex(index, to, Objects.requireNonNull(text, "text").length());
-        Objects.checkIndex(index, to);
+        checkAt(Objects.requireNonNull(text, "text").length(), index, to);
         return text instanceof String s ? Sequences.codePointAt(s, index, to) : Sequences.codePointOf(text, index, to);
+    }
+
+    /**
+     * The code point that ends just before the UTF-16 index {@code index}: a low surrogate and the high one before it
+     * are one code point, and a surrogate that pairs with none, or a high one just before {@code index} between a
+     * pair's halves, is itself. {@link Character#codePointBefore(CharSequence, int)} answers the same.
+     *
+     * @throws IndexOutOfBoundsException if {@code index} is 0 or below, or past the text's length
+     * @throws NullPointerException      if {@code text} is null
+     */
+    public static int before(CharSequence text, int index) {
+        return before(text, 0, index);
+    }
+
+    /**
+     * The code point that ends just before {@code index}, as {@link #before(CharSequence, int)} reads it from
+     * {@code text[from, index)}: a low surrogate pairs with the high one before it only where that is at or after
+     * {@code from}.
+     *
+     * @throws IndexOutOfBoundsException if {@code from} is below 0, {@code index} is not after {@code from}, or
+     *                                   {@code index} is past the text
+     * @throws NullPointerException      if {@code text} is null
+     */
+    public static int before(CharSequence text, int from, int index) {
+        checkBefore(Objects.requireNonNull(text, "text").length(), from, index);
+        return text instanceof String s ? Sequences.codePointBefore(s, from, index)
+                : Sequences.codePointBeforeOf(text, from, index);
+    }
+
+    /**
+     * The UTF-16 index just after the code point at {@code index}, as {@link #at(CharSequence, int)} reads it:
+     * {@code index + 2} where a pair starts at {@code index}, and {@code index + 1} otherwise.
+     *
+     * @throws IndexOutOfBoundsException if {@code index} is below 0, or at or past the text's length
+     * @throws NullPointerException      if {@code text} is null
+     */
+    public static int next(CharSequence text, int index) {
+        return next(text, index, text.length());
+    }
+
+    /**
+     * The UTF-16 index just after the code point at {@code index}, as {@link #at(CharSequence, int, int)} reads it
+     * from {@code text[index, to)}.
+     *
+     * @throws IndexOutOfBoundsException if {@code index} is below 0 or not before {@code to}, or {@code to} is past
+     *                                   the text
+     * @throws NullPointerException      if {@code text} is null
+     */
+    public static int next(CharSequence text, int index, int to) {
+        checkAt(Objects.requireNonNull(text, "text").length(), index, to);
+        return index + Character.charCount(text instanceof String s ? Sequences.codePointAt(s, index, to)
+                : Sequences.codePointOf(text, index, to));
+    }
+
+    /**
+     * The UTF-16 index at which the code point that ends just before {@code index} starts, as
+     * {@link #before(CharSequence, int)} reads it: {@code index - 2} where a pair ends just before {@code index}, and
+     * {@code index - 1} otherwise.
+     *
+     * @throws IndexOutOfBoundsException if {@code index} is 0 or below, or past the text's length
+     * @throws NullPointerException      if {@code text} is null
+     */
+    public static int previous(CharSequence text, int index) {
+        return previous(text, 0, index);
+    }
+
+    /**
+     * The UTF-16 index at which the code point that ends just before {@code index} starts, as
+     * {@link #before(CharSequence, int, int)} reads it from {@code text[from, index)}.
+     *
+     * @throws IndexOutOfBoundsException if {@code from} is below 0, {@code index} is not after {@code from}, or
+     *                                   {@code index} is past the text
+     * @throws NullPointerException      if {@code text} is null
+     */
+    public static int previous(CharSequence text, int from, int index) {
+        checkBefore(Objects.requireNonNull(text, "text").length(), from, index);
+        return index - Character.charCount(text instanceof String s ? Sequences.codePointBefore(s, from, index)
+                : Sequences.codePointBeforeOf(text, from, index));
+    }
+
+    private static void checkAt(int length, int index, int to) {
+        if (index < 0 || index >= to || to > length) {
+            throw new IndexOutOfBoundsException("index " + index + " is not within [0, " + to + ") of a text of "
+                    + length);
+        }
+    }
+
+    private static void checkBefore(int length, int from, int index) {
+        if (from < 0 || index <= from || index > length) {
+            throw new IndexOutOfBoundsException("index " + index + " is not within (" + from + ", " + length + "]");
+        }
+    }
+
+    /**
+     * The name the Unicode Standard writes {@code codePoint} by: {@code U+} and its upper-case hexadecimal digits,
+     * with leading zeros to four and none beyond, as {@code U+0041}, {@code U+1F600} and {@code U+10FFFF}. A
+     * surrogate is named as any other code point is.
+     *
+     * @throws IllegalArgumentException if {@code codePoint} is below 0 or past U+10FFFF
+     */
+    public static String name(int codePoint) {
+        if (codePoint < 0 || codePoint > Character.MAX_CODE_POINT) {
+            throw new IllegalArgumentException("no code point is " + codePoint);
+        }
+        // One concatenation a width, so that the String is the one allocation.
+        int digits = Sequences.hexDigits(codePoint);
+        char a = Sequences.hexDigit(codePoint, 3);
+        char b = Sequences.hexDigit(codePoint, 2);
+        char c = Sequences.hexDigit(codePoint, 1);
+        char d = Sequences.hexDigit(codePoint, 0);
+        return digits == 4 ? "U+" + a + b + c + d
+                : digits == 5 ? "U+" + Sequences.hexDigit(codePoint, 4) + a + b + c + d
+                : "U+" + Sequences.hexDigit(codePoint, 5) + Sequences.hexDigit(codePoint, 4) + a + b + c + d;
     }
 
     // An index inside a character answers that character's code-point index rather than refusing: the conversion

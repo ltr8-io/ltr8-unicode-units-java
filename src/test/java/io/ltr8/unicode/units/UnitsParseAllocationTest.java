@@ -10,9 +10,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * What each entry point allocates: a measure, a bound, an index, a judgement and a read with the caller's functions
- * nothing, whatever holds the text; a decode and a quotation their {@code String} and what they drop beside it; a
- * refusal thrown its exception. The README's table states these figures, and this test holds each.
+ * What each entry point allocates: a measure, a bound, an index, a step, a judgement and a read with the caller's
+ * functions nothing, whatever holds the text; a code point's name its {@code String} alone; a decode, a quotation and
+ * an escape their {@code String} and what they drop beside it; a refusal thrown its exception. The README's table
+ * states these figures, and this test holds each.
  *
  * <p>Every form is measured over a {@code String} and a {@code StringBuilder}, or a {@code byte[]}, a heap
  * {@code ByteBuffer} and a direct one, whole and over a range within a larger text.
@@ -93,6 +94,30 @@ class UnitsParseAllocationTest {
                 () -> sink = CodePoints.isShorterThan(DIRECT, length + 1));
         ledger.none("at String", () -> lsink = CodePoints.at(TEXT, TEXT.length() - 11, TEXT.length()));
         ledger.none("at StringBuilder", () -> lsink = CodePoints.at(BUILDER, TEXT.length() - 11, TEXT.length()));
+    }
+
+    @Test
+    void steps() {
+        AllocationProbe.Ledger ledger = ledger("CodePoints, stepping");
+        // At the pair and just after it, so that each step reads both halves.
+        int pair = TEXT.indexOf('\uD83D');
+        int after = pair + 2;
+        ledger.none("at String", () -> lsink = CodePoints.at(TEXT, pair));
+        ledger.none("at String ranged", () -> lsink = CodePoints.at(IN_BUFFER, FROM + pair, TO));
+        ledger.none("at StringBuilder", () -> lsink = CodePoints.at(BUILDER, pair));
+        ledger.none("next String", () -> lsink = CodePoints.next(TEXT, pair));
+        ledger.none("next String ranged", () -> lsink = CodePoints.next(IN_BUFFER, FROM + pair, TO));
+        ledger.none("next StringBuilder", () -> lsink = CodePoints.next(BUILDER, pair));
+        ledger.none("before String", () -> lsink = CodePoints.before(TEXT, after));
+        ledger.none("before String ranged", () -> lsink = CodePoints.before(IN_BUFFER, FROM, FROM + after));
+        ledger.none("before StringBuilder", () -> lsink = CodePoints.before(BUILDER, after));
+        ledger.none("previous String", () -> lsink = CodePoints.previous(TEXT, after));
+        ledger.none("previous String ranged", () -> lsink = CodePoints.previous(IN_BUFFER, FROM, FROM + after));
+        ledger.none("previous StringBuilder", () -> lsink = CodePoints.previous(BUILDER, after));
+        // The value is the name copied into a new String: nothing is allocated beside it.
+        ledger.noneBeyond("name, 4 digits", () -> sink = CodePoints.name(0x20AC), copied("U+20AC"));
+        ledger.noneBeyond("name, 5 digits", () -> sink = CodePoints.name(0x1F600), copied("U+1F600"));
+        ledger.noneBeyond("name, 6 digits", () -> sink = CodePoints.name(0x10FFFF), copied("U+10FFFF"));
     }
 
     @Test
@@ -240,7 +265,7 @@ class UnitsParseAllocationTest {
         ByteBuffer latinHeap = ByteBuffer.wrap(latinOctets);
         ByteBuffer latinDirect = direct(latinOctets);
         // Each value is the quotation copied into a new String, as its builder's is. Beyond it is the StringBuilder
-        // the quotation is written in, and for a direct buffer the head of its octets, copied to an array.
+        // the quotation is written in.
         ledger.beyond("of String, 12 code points", () -> sink = Quote.of(plain), value(plain), 64);
         ledger.beyond("of String, 2 of 5 code points escaped", () -> sink = Quote.of(escaped), value(escaped), 96);
         ledger.beyond("of String, 72 code points", () -> sink = Quote.of(latin), value(latin), 88);
@@ -249,13 +274,37 @@ class UnitsParseAllocationTest {
         ledger.beyond("of StringBuilder, 72 code points", () -> sink = Quote.of(latinBuilder), value(latin), 88);
         ledger.beyond("of byte[], 72 code points", () -> sink = Quote.of(latinOctets), value(latin), 88);
         ledger.beyond("of heap ByteBuffer, 72 code points", () -> sink = Quote.of(latinHeap), value(latin), 88);
-        ledger.beyond("of direct ByteBuffer, 72 code points", () -> sink = Quote.of(latinDirect), value(latin), 184);
+        ledger.beyond("of direct ByteBuffer, 72 code points", () -> sink = Quote.of(latinDirect), value(latin), 88);
+        // An escape's value is built the same way; beyond it is the StringBuilder it is written in.
+        ledger.beyond("escape String, 12 code points", () -> sink = Quote.escape(plain), escapeOf(plain), 72);
+        ledger.beyond("escape String, 2 of 5 code points escaped", () -> sink = Quote.escape(escaped),
+                escapeOf(escaped), 64);
+        ledger.beyond("escape String, 72 code points", () -> sink = Quote.escape(latin), escapeOf(latin), 128);
+        ledger.beyond("escape String ranged, 72 code points",
+                () -> sink = Quote.escape(latinInBuffer, FROM, FROM + latin.length()), escapeOf(latin), 128);
+        ledger.beyond("escape StringBuilder, 72 code points", () -> sink = Quote.escape(latinBuilder),
+                escapeOf(latin), 128);
+        ledger.beyond("escape byte[], 72 code points", () -> sink = Quote.escape(latinOctets), escapeOf(latin),
+                136);
+        ledger.beyond("escape heap ByteBuffer, 72 code points", () -> sink = Quote.escape(latinHeap),
+                escapeOf(latin), 136);
+        ledger.beyond("escape direct ByteBuffer, 72 code points", () -> sink = Quote.escape(latinDirect),
+                escapeOf(latin), 136);
     }
 
     /** The quotation built from its characters, a copy into a new {@code String}, as its builder's is. */
     private static Runnable value(String text) {
-        char[] quoted = Quote.of(text).toCharArray();
-        return () -> sink = new String(quoted);
+        return copied(Quote.of(text));
+    }
+
+    private static Runnable escapeOf(String text) {
+        return copied(Quote.escape(text));
+    }
+
+    /** The value copied into a new {@code String}, as a builder's is. */
+    private static Runnable copied(String value) {
+        char[] characters = value.toCharArray();
+        return () -> sink = new String(characters);
     }
 
     private static AllocationProbe.Ledger ledger(String title) {

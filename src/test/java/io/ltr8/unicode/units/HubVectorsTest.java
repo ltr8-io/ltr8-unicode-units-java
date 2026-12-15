@@ -26,12 +26,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * one; octets as a {@code byte[]} and as heap, read-only, direct and sliced {@code ByteBuffer}s, each whole and as a
  * range; and, for UTF-8 judged, every read: {@code decode}, {@code check}, {@code isValid}, and {@code read} with the
  * caller's functions and with the throwing refusal. A case's {@code input} is asked as a text where its question reads
- * one, and as its UTF-8 octets where its question reads octets and the input holds no lone surrogate.
+ * one, and as its UTF-8 octets where its question reads octets and the input holds no lone surrogate. A code point's
+ * name reads no text, and its case's empty {@code input} is passed to no read.
  *
  * <p>About each range stands what a read that strays past it would take for part of the text: a high surrogate before
  * a text and a low one after it, and before octets the first of a four-octet sequence and after them continuation
  * octets. A {@code ByteBuffer}'s whole form is its position to its limit, and its range form is read with the
  * position and the limit elsewhere; both are held to leave them as they were.
+ *
+ * <p>A step's range form takes only the end it reads toward, {@code (…, index, to)} or {@code (…, from, index)}, so an
+ * index the case states below 0 or past the end is still inside the larger text about the range: the range read is
+ * asked of the indexes from 0 to the end, where at either end it refuses as the case says, and the whole read of
+ * every index. The range's start is added to the index, and to the index a step answers.
  */
 class HubVectorsTest {
 
@@ -61,14 +67,22 @@ class HubVectorsTest {
             Map.entry("utf16-index-of-code-point", INDEXES),
             Map.entry("code-point-index-of-utf16", INDEXES),
             Map.entry("octet-index-of-code-point", INDEXES),
-            Map.entry("code-point-index-of-octet", INDEXES));
+            Map.entry("code-point-index-of-octet", INDEXES),
+            Map.entry("code-point-name", new Format(Set.of("code_point"), Map.of("OUT_OF_RANGE", false), Set.of())
+                    .writingNothing()),
+            Map.entry("code-point-at", INDEXES),
+            Map.entry("code-point-before", INDEXES),
+            Map.entry("next-code-point-index", INDEXES),
+            Map.entry("previous-code-point-index", INDEXES),
+            Map.entry("escape", ANSWERS));
 
     private static final Set<String> READS_TEXT = Set.of("code-points", "utf8-octets", "code-points-more-than",
             "code-points-fewer-than", "utf8-octets-more-than", "utf8-octets-fewer-than", "first-lone-surrogate",
-            "quotation", "utf16-index-of-code-point", "code-point-index-of-utf16");
+            "quotation", "utf16-index-of-code-point", "code-point-index-of-utf16", "code-point-at",
+            "code-point-before", "next-code-point-index", "previous-code-point-index", "escape");
     private static final Set<String> READS_OCTETS = Set.of("code-points", "utf16-units", "code-points-more-than",
             "code-points-fewer-than", "utf8-text", "utf8-maximal-subpart", "quotation", "octet-index-of-code-point",
-            "code-point-index-of-octet");
+            "code-point-index-of-octet", "escape");
 
     /** What the suite at {@code SUITE_PIN} comes to: the cases of each family, and none skipped. It changes with the pin. */
     private static final Counts COUNTS = new Counts(Map.ofEntries(
@@ -78,17 +92,23 @@ class HubVectorsTest {
             Map.entry("choice-lone-surrogate-octets", 228),
             Map.entry("choice-negative-limit", 110),
             Map.entry("choice-quotation", 306),
+            Map.entry("choice-escape", 280),
+            Map.entry("choice-step-inside-pair", 232),
+            Map.entry("code-point-names", 33),
             Map.entry("f5-ff", 276),
             Map.entry("lengths", 92),
             Map.entry("lone-surrogates", 224),
             Map.entry("octet-indexes", 192),
             Map.entry("out-of-range-indexes", 88),
+            Map.entry("out-of-range-steps", 180),
             Map.entry("overlong", 216),
             Map.entry("past-last", 96),
             Map.entry("positions", 380),
             Map.entry("replacement-character", 100),
             Map.entry("sampled", 2320),
             Map.entry("sampled-indexes", 592),
+            Map.entry("sampled-steps", 836),
+            Map.entry("steps", 304),
             Map.entry("surrogates", 128),
             Map.entry("table-3-7", 2180),
             Map.entry("truncation", 700),
@@ -101,11 +121,25 @@ class HubVectorsTest {
 
     @Test
     void theFamiliesComeToTheSuitesTotal() {
-        assertEquals(9670, COUNTS.total());
+        assertEquals(11535, COUNTS.total());
     }
 
     private static List<String> judge(Case c) {
         List<String> differences = new ArrayList<>();
+        if (c.format().equals("code-point-name")) {
+            int codePoint = HubSuite.integer(c.option("code_point"));
+            String answered;
+            try {
+                answered = shown(CodePoints.name(codePoint));
+            } catch (RuntimeException e) {
+                // The class itself: a Utf8SyntaxException is an IllegalArgumentException too.
+                answered = e.getClass() == IllegalArgumentException.class ? "OUT_OF_RANGE" : "raised " + e;
+            }
+            if (!answered.equals(expected(c))) {
+                differences.add("CodePoints.name answered " + answered + ", expected " + expected(c));
+            }
+            return differences;
+        }
         if (c.octets() != null) {
             octets(c, c.octets(), index -> index, differences);
             return differences;
@@ -204,6 +238,41 @@ class HubVectorsTest {
                             () -> CodePoints.index(range, from, to, from + index));
                 }
             }
+            case "code-point-at" -> {
+                int index = HubSuite.integer(c.option("index"));
+                ask(differences, c, "CodePoints.at(" + form + ")", () -> CodePoints.at(whole, index));
+                if (within(from, to, index)) {
+                    ask(differences, c, "CodePoints.at(" + at + ")", () -> CodePoints.at(range, from + index, to));
+                }
+            }
+            case "next-code-point-index" -> {
+                int index = HubSuite.integer(c.option("index"));
+                ask(differences, c, "CodePoints.next(" + form + ")", () -> CodePoints.next(whole, index));
+                if (within(from, to, index)) {
+                    ask(differences, c, "CodePoints.next(" + at + ")",
+                            () -> CodePoints.next(range, from + index, to) - from);
+                }
+            }
+            case "code-point-before" -> {
+                int index = HubSuite.integer(c.option("index"));
+                ask(differences, c, "CodePoints.before(" + form + ")", () -> CodePoints.before(whole, index));
+                if (within(from, to, index)) {
+                    ask(differences, c, "CodePoints.before(" + at + ")",
+                            () -> CodePoints.before(range, from, from + index));
+                }
+            }
+            case "previous-code-point-index" -> {
+                int index = HubSuite.integer(c.option("index"));
+                ask(differences, c, "CodePoints.previous(" + form + ")", () -> CodePoints.previous(whole, index));
+                if (within(from, to, index)) {
+                    ask(differences, c, "CodePoints.previous(" + at + ")",
+                            () -> CodePoints.previous(range, from, from + index) - from);
+                }
+            }
+            case "escape" -> {
+                ask(differences, c, "Quote.escape(" + form + ")", () -> Quote.escape(whole));
+                ask(differences, c, "Quote.escape(" + at + ")", () -> Quote.escape(range, from, to));
+            }
             default -> throw new IllegalArgumentException("a text is asked no " + c.format());
         }
     }
@@ -281,6 +350,10 @@ class HubVectorsTest {
             case "quotation" -> {
                 ask(differences, c, "Quote.of(" + form + ")", () -> Quote.of(whole));
                 ask(differences, c, "Quote.of(" + at + ")", () -> Quote.of(range, from, to));
+            }
+            case "escape" -> {
+                ask(differences, c, "Quote.escape(" + form + ")", () -> Quote.escape(whole));
+                ask(differences, c, "Quote.escape(" + at + ")", () -> Quote.escape(range, from, to));
             }
             case "octet-index-of-code-point" -> {
                 int i = HubSuite.integer(c.option("index"));
@@ -390,6 +463,10 @@ class HubVectorsTest {
                 ask(differences, c, "Quote.of(" + form + ")", () -> Quote.of(whole));
                 ask(differences, c, "Quote.of(" + at + ")", () -> Quote.of(range, from, to));
             }
+            case "escape" -> {
+                ask(differences, c, "Quote.escape(" + form + ")", () -> Quote.escape(whole));
+                ask(differences, c, "Quote.escape(" + at + ")", () -> Quote.escape(range, from, to));
+            }
             case "octet-index-of-code-point" -> {
                 int i = HubSuite.integer(c.option("index"));
                 ask(differences, c, "Utf8.index(" + form + ")", () -> Utf8.index(whole, i) - from);
@@ -471,6 +548,11 @@ class HubVectorsTest {
      */
     private static boolean fits(int from, int index) {
         return (long) from + index <= Integer.MAX_VALUE;
+    }
+
+    /** Whether a step's index is within the text {@code [from, to)} holds, its end included. */
+    private static boolean within(int from, int to, int index) {
+        return index >= 0 && index <= to - from;
     }
 
     /** Holds a read that answers a value, or refuses an index outside the text, to the case. */

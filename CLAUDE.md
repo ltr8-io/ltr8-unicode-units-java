@@ -1,10 +1,11 @@
 # ltr8-unicode-units — text measured in Unicode's units
 
-A Java library, `io.ltr8.unicode.units`, for what a parser needs to know about a text before it reads a format in it:
-its length in code points, UTF-8 octets and UTF-16 units, whether it is within a bound, whether octets are UTF-8 and
-why not, the index of a code point in UTF-16 units or octets and back, and the quotation a message gives a text it
-refused. It is the bottom of the ltr8 libraries: it depends on nothing, so that each of them, `ltr8-unicode-identifier`
-included, can take it.
+A Java library, `io.ltr8.unicode.units`, for what a parser needs to know about a text before it reads a format in
+it: its length in code points, UTF-8 octets and UTF-16 units, whether it is within a bound, whether octets are
+UTF-8 and why not, the index of a code point in UTF-16 units or octets and back, a step by one code point and the
+code point it passes, a code point's `U+` name, and the quotation a message gives a text it refused and its escapes
+alone. It is the bottom of the ltr8 libraries: it depends on nothing, so that each of them,
+`ltr8-unicode-identifier` included, can take it.
 
 The values are the JDK's: an `int`, a `long`, a `boolean` or a `String`. `CodePoints`, `Utf8` and `Utf16` are named by
 the unit each counts, and `Quote` quotes. What the library answers is settled at the hub.
@@ -191,7 +192,14 @@ Each is easy to break silently; the test that holds it is named.
   `HubVectorsTest`, whose ranges stand between a surrogate pair's halves and inside a four-octet sequence).
 - **Every octet scan skips ASCII through `Sequences.ascii`**, and a new one starts from it, bounded by the end of what
   it may read, never the array's: a `long` read past it counts octets outside the range (`AsciiRunTest`, which fences
-  every range).
+  every range). `Quote`'s writes are not scans: they write every octet they read, so there is nothing to skip.
+- **A step reads from the index it is given, and is not the index conversion's rounding.** An index between a pair's
+  halves reads the half it meets as itself, as `Character.codePointAt` and `codePointBefore` do, so `next` and
+  `previous` always move; a step's range is on the side it reads toward, and a pair is judged within it
+  (`CodePointsTest.aStepAnswersAsTheJdksCharacterDoesAtEveryIndex`,
+  `CodePointsTest.anIndexBetweenAPairsHalvesReadsTheHalfItMeets`,
+  `CodePointsTest.aStepsRangeIsOnTheSideItReadsTowardAndPairsOnlyWithinIt`, the suite's `choice-step-inside-pair`
+  family).
 - **A `ByteBuffer` is read by absolute index**, its position and limit untouched, and a slice's index is its own, not
   its array's (`Utf8Test.aBufferIsReadByAbsoluteIndexWithItsPositionAndLimitUntouched`,
   `Utf8Test.aSlicedBuffersIndexIsItsOwnNotTheArrays`,
@@ -200,6 +208,9 @@ Each is easy to break silently; the test that holds it is named.
   a quotation is the same on every runtime, Unicode version and port; what changes with each Unicode version is
   `ltr8-unicode-identifier`'s (`QuoteTest.theEscapedSetIsFrozen`, the suite's `choice-quotation` family). It is bounded
   at 40 code points and cuts no pair (`QuoteTest.theBoundCountsCodePointsAndCutsNoPair`).
+- **`Quote.of` and `Quote.escape` share one write per type of text**, so a quotation of 40 code points or fewer is
+  `"`, the escape and `"`; a second escaping path would let the two drift apart
+  (`QuoteTest.aQuotationOfFortyCodePointsOrFewerIsItsEscapeInQuotes`, the suite's `choice-escape` family).
 - **A refusal is a packed `long` (reason ordinal, index) until `Utf8.read` hands it to a `Utf8Refusal`**, so `isValid`
   allocates nothing. `ThrowingRefusal`, `Utf8Refusal.throwing()`, is the one place a `Utf8SyntaxException` is built,
   and nothing here catches one
@@ -223,8 +234,8 @@ No answer shows these, so no test holds them; each was measured, and the README'
 - **Every scan over `CharSequence` has a `String` copy.** `text instanceof String s ? scan(s, …) : scan(text, …)`, each
   a private method typed for its argument. One shared loop goes megamorphic on `charAt` once callers pass more than one
   type: measured 85 ns against 8.5 ns for a 40-character `String`. Merging the copies, or routing the `CharSequence`
-  copy through a public entry point (which dispatches again), undoes it. `Quote.of` alone has one loop: it reads at
-  most 80 units, on a refusal. A private scan two classes share sits in the package-private `Sequences`, never behind
-  another class's public method.
+  copy through a public entry point (which dispatches again), undoes it. `Quote`'s writes have the copy too, since
+  `escape` reads the whole text. A private scan two classes share sits in the package-private `Sequences`, never
+  behind another class's public method.
 - **Each hot method stays under 325 bytes of bytecode**, the JIT's inline limit (`javap -c -p`); the copies are
   separate small methods for that reason.

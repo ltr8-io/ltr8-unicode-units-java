@@ -69,6 +69,99 @@ class CodePointsTest {
         }
     }
 
+    /** Each step over a whole text answers as the JDK's {@code Character} does, at every index it reads from. */
+    @Test
+    void aStepAnswersAsTheJdksCharacterDoesAtEveryIndex() {
+        String text = "\uDC00a" + PAIR + "\u00E9\uD800" + PAIR + "\uDC00\uD800";
+        for (CharSequence each : forms(text)) {
+            for (int i = 0; i < text.length(); i++) {
+                assertEquals(Character.codePointAt(text, i), CodePoints.at(each, i), "at " + i);
+                assertEquals(Character.offsetByCodePoints(text, i, 1), CodePoints.next(each, i), "next " + i);
+            }
+            for (int i = 1; i <= text.length(); i++) {
+                assertEquals(Character.codePointBefore(text, i), CodePoints.before(each, i), "before " + i);
+                assertEquals(Character.offsetByCodePoints(text, i, -1), CodePoints.previous(each, i), "previous " + i);
+            }
+        }
+    }
+
+    @Test
+    void anIndexBetweenAPairsHalvesReadsTheHalfItMeets() {
+        for (CharSequence each : forms("a" + PAIR + "b")) {
+            assertEquals(0xDE00, CodePoints.at(each, 2));
+            assertEquals(3, CodePoints.next(each, 2));
+            assertEquals(0xD83D, CodePoints.before(each, 2));
+            assertEquals(1, CodePoints.previous(each, 2));
+            assertEquals(0x1F600, CodePoints.at(each, 1));
+            assertEquals(3, CodePoints.next(each, 1));
+            assertEquals(0x1F600, CodePoints.before(each, 3));
+            assertEquals(1, CodePoints.previous(each, 3));
+        }
+    }
+
+    @Test
+    void aStepsRangeIsOnTheSideItReadsTowardAndPairsOnlyWithinIt() {
+        String text = PAIR + "a" + PAIR;
+        for (CharSequence each : forms(text)) {
+            assertEquals(0xD83D, CodePoints.at(each, 0, 1));
+            assertEquals(1, CodePoints.next(each, 0, 1));
+            assertEquals(0x1F600, CodePoints.at(each, 3, 5));
+            assertEquals(5, CodePoints.next(each, 3, 5));
+            assertEquals(0xDE00, CodePoints.before(each, 4, 5));
+            assertEquals(4, CodePoints.previous(each, 4, 5));
+            assertEquals(0x1F600, CodePoints.before(each, 3, 5));
+            assertEquals(3, CodePoints.previous(each, 3, 5));
+            assertEquals('a', CodePoints.before(each, 1, 3));
+            assertEquals(2, CodePoints.previous(each, 1, 3));
+        }
+    }
+
+    @Test
+    void aStepRefusesAnIndexItCannotReadFrom() {
+        for (CharSequence each : forms("ab")) {
+            for (int index : new int[] {-1, 2, 3, Integer.MIN_VALUE, Integer.MAX_VALUE}) {
+                assertThrows(IndexOutOfBoundsException.class, () -> CodePoints.at(each, index), "at " + index);
+                assertThrows(IndexOutOfBoundsException.class, () -> CodePoints.next(each, index), "next " + index);
+            }
+            for (int index : new int[] {0, -1, 3, Integer.MIN_VALUE, Integer.MAX_VALUE}) {
+                assertThrows(IndexOutOfBoundsException.class, () -> CodePoints.before(each, index), "before " + index);
+                assertThrows(IndexOutOfBoundsException.class, () -> CodePoints.previous(each, index),
+                        "previous " + index);
+            }
+            assertThrows(IndexOutOfBoundsException.class, () -> CodePoints.at(each, 1, 1));
+            assertThrows(IndexOutOfBoundsException.class, () -> CodePoints.next(each, 0, 3));
+            assertThrows(IndexOutOfBoundsException.class, () -> CodePoints.before(each, 1, 1));
+            assertThrows(IndexOutOfBoundsException.class, () -> CodePoints.previous(each, -1, 1));
+        }
+        assertThrows(IndexOutOfBoundsException.class, () -> CodePoints.at("", 0));
+        assertThrows(IndexOutOfBoundsException.class, () -> CodePoints.before("", 0));
+        assertThrows(NullPointerException.class, () -> CodePoints.at(null, 0, 0));
+        assertThrows(NullPointerException.class, () -> CodePoints.before(null, 0, 1));
+    }
+
+    @Test
+    void aCodePointIsNamedByAtLeastFourUpperCaseHexadecimalDigits() {
+        assertEquals("U+0000", CodePoints.name(0));
+        assertEquals("U+0041", CodePoints.name('A'));
+        assertEquals("U+00E9", CodePoints.name(0xE9));
+        assertEquals("U+D800", CodePoints.name(0xD800));
+        assertEquals("U+FFFF", CodePoints.name(0xFFFF));
+        assertEquals("U+10000", CodePoints.name(0x10000));
+        assertEquals("U+1F600", CodePoints.name(0x1F600));
+        assertEquals("U+FFFFF", CodePoints.name(0xFFFFF));
+        assertEquals("U+100000", CodePoints.name(0x100000));
+        assertEquals("U+10FFFF", CodePoints.name(Character.MAX_CODE_POINT));
+        for (int codePoint = 0; codePoint <= Character.MAX_CODE_POINT; codePoint++) {
+            String expected = String.format("U+%04X", codePoint);
+            if (!expected.equals(CodePoints.name(codePoint))) {
+                assertEquals(expected, CodePoints.name(codePoint));
+            }
+        }
+        for (int codePoint : new int[] {-1, 0x110000, Integer.MIN_VALUE, Integer.MAX_VALUE}) {
+            assertThrows(IllegalArgumentException.class, () -> CodePoints.name(codePoint));
+        }
+    }
+
     @Test
     void theBoundsReadNoCharacterWhereTheLengthInUnitsSettlesThem() {
         CharSequence unreadable = new Unreadable(10);
