@@ -76,8 +76,8 @@ Each class but `Quote` is named by the unit it counts. Each takes a `CharSequenc
   `String.codePointCount` counts faster than a scan reads it, and a Latin-1 `String` without reading at all. Over
   UTF-8 the code point bounds read as a scan does: n octets are between n / 4 and n code points, so
   `CodePoints.isLongerThan(octets, 255)` reads no octet of fewer than 256 or more than 1,020.
-- **A quotation is bounded and escaped**, so that a refused text cannot break a log line or reorder how it displays,
-  and a megabyte refused is not a megabyte message. `Quote.of` writes the text in double quotes, its first 40 code
+- **A quotation is bounded and escaped**, so that the text it quotes cannot break a log line or reorder how it displays,
+  and a megabyte quoted is not a megabyte message. `Quote.of` writes the text in double quotes, its first 40 code
   points and then `...` where more follow, with a fixed set escaped as `\uXXXX`, or `\u{XXXXX}` beyond the Basic
   Multilingual Plane: the controls (U+0000 to U+001F, U+007F to U+009F), U+2028 and U+2029, surrogates, `"` and `\`,
   and the invisible characters: every format character (bidirectional controls, zero-width characters and tags
@@ -85,8 +85,8 @@ Each class but `Quote` is named by the unit it counts. Each takes a `CharSequenc
   combining grapheme joiner), with the ranges Unicode reserves for invisible characters it has yet to assign. The
   set is frozen: it does not change with Unicode and is never asked of the runtime, so every runtime and port quotes
   a text alike. Octets are quoted as the text their UTF-8 encodes, each maximal subpart of an ill-formed sequence as
-  one U+FFFD. It is the rule the `ltr8` libraries are built to quote by. A quotation is a contract
-  between the ports at one version, which the hub's conformance cases hold; a minor release may change it.
+  one U+FFFD. A quotation is a contract between the ports at one version, which the hub's conformance cases hold; a
+  minor release may change it.
   `Quote.escape` writes what the quotation writes between its quotes, of the whole text, so a quotation of 40 code
   points or fewer is `"`, the escape and `"`. An escape has no bound, so a caller bounds the text it escapes: each
   UTF-16 unit or octet in is at most six characters out, `\uXXXX` for an ASCII control, `"` or `\`, and over a text
