@@ -163,10 +163,9 @@ to a constant does; a lambda that captures allocates itself, 16 to 24 bytes, whe
 
 Measured on JDK 25.0.2 (Oracle HotSpot, 64-bit, arm64), with compressed oops and class pointers and without compact
 object headers, **in the interpreter** (`-Xint`). The interpreter allocates exactly what the bytecode does, the same
-on every run; compiled code only allocates less. Under the JIT a quotation of octets allocates 24 bytes less, and
-every other figure measured the same, a thrown refusal's apart, which follows the caller's stack. So each figure is
-the most a call allocates. Each is the same on JDK 21 and JDK 27, whose default is compact object headers: the
-measurement turns them off, so that one layout is measured.
+on every run; compiled code only allocates less. Under the JIT every figure measured the same, a thrown refusal's
+apart, which follows the caller's stack. So each figure is the most a call allocates. Each is the same on JDK 21 and
+JDK 27, whose default is compact object headers: the measurement turns them off, so that one layout is measured.
 
 `UnitsParseAllocationTest` holds every figure, asserting each exactly. `./gradlew parseAllocation` runs it, and `test`
 runs it.
@@ -266,18 +265,28 @@ not at all but mixed text slower than the count:
 | `CodePoints.index`, a direct `ByteBuffer` | 7.2 / 21 (19-27) | 16 / 300 | 114 (101-161) / 6,194 |
 
 `Quote.of` reads at most 40 code points, so a long text costs it no more than that; most of what it costs is the
-`StringBuilder` and the `String` it makes. The JDK has no call that quotes. In nanoseconds, over mixed text:
+`StringBuilder` and the `String` it makes. `Quote.escape` writes the whole text, so its cost grows with the text. The
+JDK has no call that quotes or escapes. In nanoseconds, over mixed text:
 
-| | 16 octets | 4 KiB |
-|---|---|---|
-| a `String` | 117 | 340 |
-| a `StringBuilder` | 113 | 316 |
-| a `byte[]` | 95 | 287 |
-| a direct `ByteBuffer` | 110 | 291 |
+| | `Quote.of`, 16 octets | 4 KiB | `Quote.escape`, 16 octets | 4 KiB |
+|---|---|---|---|---|
+| a `String` | 100 | 260 | 94 | 14,479 |
+| a `StringBuilder` | 122 | 340 | 110 | 18,496 |
+| a `byte[]` | 97 | 318 | 102 | 16,919 |
+| a direct `ByteBuffer` | 103 | 354 | 104 | 17,771 |
 
-`CodePoints.at` is 3.4 ns over a `String` and 3.1 over a `StringBuilder`, against the JDK's `String.codePointAt`,
-2.7, and `Character.codePointAt`, 2.6. `before`, `next` and `previous` read as `at` does and have not been timed
-apart from it.
+The steps, in nanoseconds, each asked at indexes spread through mixed text of 256 octets, beside the JDK's nearest.
+The JDK's `Character` calls were measured over a `StringBuilder` reached by every type, as the steps were:
+
+| | a `String` | a `StringBuilder` | the JDK |
+|---|---|---|---|
+| `CodePoints.at(text, index)` | 2.9 | 2.8 | `String.codePointAt` 2.7, `Character.codePointAt` 2.6 |
+| `CodePoints.at(text, index, to)` | 2.9 | 2.8 | |
+| `CodePoints.next` | 3.3 | 3.0 | `Character.offsetByCodePoints(text, index, 1)` 2.3 |
+| `CodePoints.before` | 2.9 | 2.8 | `String.codePointBefore` 2.5, `Character.codePointBefore` 2.5 |
+| `CodePoints.previous` | 3.0 | 2.9 | `Character.offsetByCodePoints(text, index, -1)` 2.5 |
+
+`CodePoints.name` is 4.0 ns a call, against 80 for the JDK's `String.format("U+%04X", codePoint)`.
 
 ## Building
 
