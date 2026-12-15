@@ -9,7 +9,7 @@ libraries to build on.
 
 It is the Java port of the ltr8-unicode-units project, one library in several languages, whose hub is
 [ltr8-io/ltr8-unicode-units](https://github.com/ltr8-io/ltr8-unicode-units). The documentation of the ltr8 libraries
-is published at https://ltr8.io. Nothing is released.
+is published at https://ltr8.io. The current release is 1.0.0.
 
 ## Requirements
 
