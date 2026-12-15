@@ -17,7 +17,19 @@ is published at https://ltr8.io. Nothing is released.
 - JPMS module `io.ltr8.unicode.units`, exporting `io.ltr8.unicode.units`.
 - No dependencies.
 
-The coordinates are `io.ltr8:ltr8-unicode-units`.
+The coordinates are `io.ltr8:ltr8-unicode-units:1.0.0`, on Maven Central:
+
+```kotlin
+implementation("io.ltr8:ltr8-unicode-units:1.0.0")
+```
+
+```xml
+<dependency>
+    <groupId>io.ltr8</groupId>
+    <artifactId>ltr8-unicode-units</artifactId>
+    <version>1.0.0</version>
+</dependency>
+```
 
 ## Why not the JDK
 
@@ -303,7 +315,7 @@ The JDK's `Character` calls were measured over a `StringBuilder` reached by ever
 ```
 scripts/fetch-suite.sh           # fetches the project's conformance suite, which the tests read
 ./gradlew build                  # compiles, generates the Javadoc and runs the tests
-./gradlew publishToMavenLocal    # installs io.ltr8:ltr8-unicode-units:1.0.0 in ~/.m2
+./gradlew publishToMavenLocal    # installs io.ltr8:ltr8-unicode-units:1.0.1-SNAPSHOT in ~/.m2
 ```
 
 The build compiles for Java 21 on whichever JDK runs it, 21 or later, and the tests run on that JDK. To test on
