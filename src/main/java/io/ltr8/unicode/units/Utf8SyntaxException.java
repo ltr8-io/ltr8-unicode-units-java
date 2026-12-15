@@ -48,7 +48,7 @@ public final class Utf8SyntaxException extends IllegalArgumentException {
 
     /** {@code lead} is the octet at the index, and {@code next} the one after the subpart, or -1 where there is none. */
     static String words(Reason reason, int index, int length, int lead, int next) {
-        String octet = "not UTF-8: 0x%02X at index %d".formatted(lead, index);
+        String octet = "not UTF-8: " + hex(lead) + " at index " + index;
         return switch (reason) {
             case INVALID_START -> octet + (lead < 0xC0 ? " continues a sequence, and none begins before it"
                     : lead < 0xC2 ? " can begin only an overlong form, longer than its value needs"
@@ -61,11 +61,19 @@ public final class Utf8SyntaxException extends IllegalArgumentException {
                         case 0xED -> " begins a surrogate code point, which UTF-8 does not encode";
                         default -> " begins a value past U+10FFFF, the last code point";
                     }
-                    : octet + " begins a sequence that 0x%02X at index %d does not continue"
-                            .formatted(next, index + length);
+                    : octet + " begins a sequence that " + hex(next) + " at index " + (index + length)
+                            + " does not continue";
             case TRUNCATED -> octet + " begins a sequence the input ends inside";
         };
     }
+
+    // Not String.format: its Formatter allocates a different amount on each JDK, and a refusal's cost is a figure the
+    // README states.
+    private static String hex(int octet) {
+        return "0x" + HEX.charAt(octet >> 4) + HEX.charAt(octet & 0xF);
+    }
+
+    private static final String HEX = "0123456789ABCDEF";
 
     /** Why the octets were refused. */
     public Reason reason() {

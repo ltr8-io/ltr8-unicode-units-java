@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -85,6 +86,40 @@ class CodePointsTest {
             assertFalse(CodePoints.isShorterThan(each, Long.MIN_VALUE));
             assertTrue(CodePoints.isShorterThan(each, Long.MAX_VALUE));
         }
+        byte[] octets = ("a" + PAIR).getBytes(StandardCharsets.UTF_8);
+        ByteBuffer direct = ByteBuffer.allocateDirect(octets.length).put(octets).flip();
+        for (long max : new long[] {-1, Long.MIN_VALUE}) {
+            assertTrue(CodePoints.isLongerThan(octets, max), "more than " + max);
+            assertTrue(CodePoints.isLongerThan(ByteBuffer.wrap(octets), max), "more than " + max);
+            assertTrue(CodePoints.isLongerThan(direct, max), "more than " + max);
+        }
+        assertFalse(CodePoints.isLongerThan(octets, Long.MAX_VALUE));
+        assertFalse(CodePoints.isLongerThan(direct, Long.MAX_VALUE));
+        assertFalse(CodePoints.isShorterThan(octets, Long.MIN_VALUE));
+        assertFalse(CodePoints.isShorterThan(direct, Long.MIN_VALUE));
+        assertTrue(CodePoints.isShorterThan(octets, Long.MAX_VALUE));
+        assertTrue(CodePoints.isShorterThan(direct, Long.MAX_VALUE));
+    }
+
+    @Test
+    void anIndexOutsideTheTextIsRefusedWithAMessageNamingItsUnitAndWhereItMayFall() {
+        byte[] octets = "ab\u00E9".getBytes(StandardCharsets.UTF_8);
+        ByteBuffer direct = ByteBuffer.allocateDirect(octets.length).put(octets).flip();
+        assertOutside("UTF-16 index 4 is not within [0, 3]", () -> CodePoints.index("abc", 4));
+        assertOutside("UTF-16 index 0 is not within [1, 3]", () -> CodePoints.index(new StringBuilder("abc"), 1, 3, 0));
+        assertOutside("octet index 5 is not within [0, 4]", () -> CodePoints.index(octets, 5));
+        assertOutside("octet index -1 is not within [1, 3]", () -> CodePoints.index(direct, 1, 3, -1));
+        assertOutside("code point index 4 is not within the text", () -> Utf16.index("abc", 4));
+        assertOutside("code point index -1 is not within the text", () -> Utf16.index("abc", 1, 3, -1));
+        assertOutside("code point index 4 is not within the text", () -> Utf8.index(octets, 4));
+        assertOutside("code point index 3 is not within the text", () -> Utf8.index(direct, 1, 4, 3));
+    }
+
+    /** The exception is the JDK's own class, not a subclass, and its message is whole. */
+    private static void assertOutside(String message, org.junit.jupiter.api.function.Executable read) {
+        IndexOutOfBoundsException e = assertThrows(IndexOutOfBoundsException.class, read);
+        assertEquals(IndexOutOfBoundsException.class, e.getClass());
+        assertEquals(message, e.getMessage());
     }
 
     @Test

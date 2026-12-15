@@ -21,30 +21,51 @@ class Utf8Test {
 
     /**
      * Each refused sequence follows {@code "ab"}, so its index is 2, and precedes {@code "cd"} unless cut short; the
-     * length is its maximal subpart's.
+     * length is its maximal subpart's. The reason is the table's, and the message, whole after the octet and its
+     * index, names the form a refused second octet would have begun.
      */
     @ParameterizedTest
-    @CsvSource({
-            "80, INVALID_START, 1", "BF, INVALID_START, 1", "C0 80, INVALID_START, 1", "C1 BF, INVALID_START, 1",
-            "C0, INVALID_START, 1", "F5 80 80 80, INVALID_START, 1", "F7, INVALID_START, 1",
-            "F8 80 80 80, INVALID_START, 1", "FF, INVALID_START, 1",
-            "C2 41, INVALID_CONTINUATION, 1", "E2 82 41, INVALID_CONTINUATION, 2",
-            "F0 9F 98 41, INVALID_CONTINUATION, 3", "F0 9F 41, INVALID_CONTINUATION, 2", "E2 C0 80, INVALID_CONTINUATION, 1",
-            "E0 80 80, INVALID_CONTINUATION, 1", "E0 9F BF, INVALID_CONTINUATION, 1", "E0 9F, INVALID_CONTINUATION, 1",
-            "F0 80 80 80, INVALID_CONTINUATION, 1", "F0 8F BF BF, INVALID_CONTINUATION, 1",
-            "ED A0 80, INVALID_CONTINUATION, 1", "ED BF BF, INVALID_CONTINUATION, 1", "ED B0, INVALID_CONTINUATION, 1",
-            "F4 90 80 80, INVALID_CONTINUATION, 1", "F4 BF BF BF, INVALID_CONTINUATION, 1",
-            "C2, TRUNCATED, 1", "E2 82, TRUNCATED, 2", "F0 9F 98, TRUNCATED, 3", "F4, TRUNCATED, 1"
-    })
-    void eachRefusalNamesItsReasonTheSequencesFirstOctetAndItsSubpart(String hex, Reason reason, int length) {
+    @CsvSource(delimiter = '|', textBlock = """
+            80 | INVALID_START | 1 | continues a sequence, and none begins before it
+            BF | INVALID_START | 1 | continues a sequence, and none begins before it
+            C0 80 | INVALID_START | 1 | can begin only an overlong form, longer than its value needs
+            C1 BF | INVALID_START | 1 | can begin only an overlong form, longer than its value needs
+            C0 | INVALID_START | 1 | can begin only an overlong form, longer than its value needs
+            F5 80 80 80 | INVALID_START | 1 | can begin only a value past U+10FFFF, the last code point
+            F7 | INVALID_START | 1 | can begin only a value past U+10FFFF, the last code point
+            F8 80 80 80 | INVALID_START | 1 | is never in UTF-8
+            FF | INVALID_START | 1 | is never in UTF-8
+            C2 41 | INVALID_CONTINUATION | 1 | begins a sequence that 0x41 at index 3 does not continue
+            E2 82 41 | INVALID_CONTINUATION | 2 | begins a sequence that 0x41 at index 4 does not continue
+            F0 9F 98 41 | INVALID_CONTINUATION | 3 | begins a sequence that 0x41 at index 5 does not continue
+            F0 9F 41 | INVALID_CONTINUATION | 2 | begins a sequence that 0x41 at index 4 does not continue
+            E2 C0 80 | INVALID_CONTINUATION | 1 | begins a sequence that 0xC0 at index 3 does not continue
+            E0 80 80 | INVALID_CONTINUATION | 1 | begins an overlong form, longer than its value needs
+            E0 9F BF | INVALID_CONTINUATION | 1 | begins an overlong form, longer than its value needs
+            E0 9F | INVALID_CONTINUATION | 1 | begins an overlong form, longer than its value needs
+            F0 80 80 80 | INVALID_CONTINUATION | 1 | begins an overlong form, longer than its value needs
+            F0 8F BF BF | INVALID_CONTINUATION | 1 | begins an overlong form, longer than its value needs
+            ED A0 80 | INVALID_CONTINUATION | 1 | begins a surrogate code point, which UTF-8 does not encode
+            ED BF BF | INVALID_CONTINUATION | 1 | begins a surrogate code point, which UTF-8 does not encode
+            ED B0 | INVALID_CONTINUATION | 1 | begins a surrogate code point, which UTF-8 does not encode
+            F4 90 80 80 | INVALID_CONTINUATION | 1 | begins a value past U+10FFFF, the last code point
+            F4 BF BF BF | INVALID_CONTINUATION | 1 | begins a value past U+10FFFF, the last code point
+            C2 | TRUNCATED | 1 | begins a sequence the input ends inside
+            E2 82 | TRUNCATED | 2 | begins a sequence the input ends inside
+            F0 9F 98 | TRUNCATED | 3 | begins a sequence the input ends inside
+            F4 | TRUNCATED | 1 | begins a sequence the input ends inside
+            """)
+    void eachRefusalNamesItsReasonTheSequencesFirstOctetAndItsSubpart(String hex, Reason reason, int length,
+            String words) {
         byte[] octets = concat("ab".getBytes(StandardCharsets.US_ASCII), octets(hex),
                 reason == Reason.TRUNCATED ? new byte[0] : "cd".getBytes(StandardCharsets.US_ASCII));
+        String expected = "not UTF-8: 0x" + hex.substring(0, 2) + " at index 2 " + words;
         for (Function<byte[], Utf8SyntaxException> decode : decoders()) {
             Utf8SyntaxException e = decode.apply(octets);
             assertEquals(reason, e.reason(), hex);
             assertEquals(2, e.index(), hex);
             assertEquals(length, e.length(), hex);
-            assertTrue(e.getMessage().contains("at index 2"), e.getMessage());
+            assertEquals(expected, e.getMessage());
         }
         assertFalse(Utf8.isValid(octets));
         assertFalse(Utf8.isValid(ByteBuffer.wrap(octets)));
@@ -85,17 +106,36 @@ class Utf8Test {
                 () -> Utf8.read(octets, 2, 5, (o, from, to) -> "", Utf8Refusal.throwing()));
     }
 
-    /** The reason is the table's; the message still names the form a refused second octet would have begun. */
-    @ParameterizedTest
-    @CsvSource({
-            "C0 80, overlong", "E0 80 80, overlong", "F0 8F BF BF, overlong", "ED A0 80, surrogate",
-            "F4 90 80 80, past U+10FFFF", "F5 80 80 80, past U+10FFFF", "80, continues a sequence", "FF, never in UTF-8",
-            "E2 82 41, 0x41 at index 4 does not continue"
-    })
-    void theMessageNamesTheFormItRefuses(String hex, String words) {
-        byte[] octets = concat("ab".getBytes(StandardCharsets.US_ASCII), octets(hex));
-        Utf8SyntaxException e = assertThrows(Utf8SyntaxException.class, () -> Utf8.check(octets));
-        assertTrue(e.getMessage().contains(words), e.getMessage());
+    @Test
+    void detailRefusesASubpartOutsideTheOctetsAsAnIndexOutsideThem() {
+        byte[] octets = octets("61 E2 82 62");
+        ByteBuffer direct = ByteBuffer.allocateDirect(4).put(octets).flip();
+        String words = "not UTF-8: 0xE2 at index 1 begins a sequence that 0x62 at index 3 does not continue";
+        assertEquals(words, Utf8Refusal.detail(octets, 0, 4, Reason.INVALID_CONTINUATION, 1, 2));
+        assertEquals(words, Utf8Refusal.detail(direct, 0, 4, Reason.INVALID_CONTINUATION, 1, 2));
+        assertDetailOutside("Range [0, 1) out of bounds for length 0",
+                () -> Utf8Refusal.detail(new byte[0], 0, 1, Reason.INVALID_START, 0, 1));
+        assertDetailOutside("a subpart of 1 at index 0 is not within [0, 0)",
+                () -> Utf8Refusal.detail(new byte[0], 0, 0, Reason.INVALID_START, 0, 1));
+        assertDetailOutside("a subpart of 1 at index 0 is not within [0, 0)",
+                () -> Utf8Refusal.detail(ByteBuffer.allocate(0), 0, 0, Reason.INVALID_START, 0, 1));
+        for (int[] subpart : new int[][] {{4, 1}, {-1, 1}, {0, 1}, {3, 2}, {1, 0}, {1, Integer.MAX_VALUE}}) {
+            String message = "a subpart of " + subpart[1] + " at index " + subpart[0] + " is not within [1, 4)";
+            assertDetailOutside(message,
+                    () -> Utf8Refusal.detail(octets, 1, 4, Reason.TRUNCATED, subpart[0], subpart[1]));
+            assertDetailOutside(message,
+                    () -> Utf8Refusal.detail(direct, 1, 4, Reason.TRUNCATED, subpart[0], subpart[1]));
+        }
+        assertDetailOutside("Range [1, 5) out of bounds for length 4",
+                () -> Utf8Refusal.detail(direct, 1, 5, Reason.TRUNCATED, 1, 1));
+        assertThrows(NullPointerException.class, () -> Utf8Refusal.detail(octets, 0, 4, null, 1, 2));
+        assertThrows(NullPointerException.class, () -> Utf8Refusal.detail((byte[]) null, 0, 4, Reason.TRUNCATED, 1, 2));
+    }
+
+    private static void assertDetailOutside(String message, org.junit.jupiter.api.function.Executable detail) {
+        IndexOutOfBoundsException e = assertThrows(IndexOutOfBoundsException.class, detail);
+        assertEquals(IndexOutOfBoundsException.class, e.getClass());
+        assertEquals(message, e.getMessage());
     }
 
     @Test

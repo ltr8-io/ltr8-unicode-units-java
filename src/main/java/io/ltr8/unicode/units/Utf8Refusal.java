@@ -2,6 +2,7 @@ package io.ltr8.unicode.units;
 
 import io.ltr8.unicode.units.Utf8SyntaxException.Reason;
 import java.nio.ByteBuffer;
+import java.util.Objects;
 
 /**
  * Answers octets that are not UTF-8, given as arguments and not as an exception: what {@link Utf8#read} calls in
@@ -38,15 +39,35 @@ public interface Utf8Refusal<S, T> {
     /**
      * What is wrong with {@code octets} over {@code [from, to)}, refused for {@code reason} at {@code index} with a
      * subpart of {@code length}, as a {@link Utf8SyntaxException}'s message words it.
+     *
+     * @throws IndexOutOfBoundsException if the range is not within the array, or the subpart, {@code length} octets
+     *                                   and at least one from {@code index}, is not within the range
+     * @throws NullPointerException      if {@code octets} or {@code reason} is null
      */
     static String detail(byte[] octets, int from, int to, Reason reason, int index, int length) {
-        return Utf8SyntaxException.words(reason, index, length, octets[index] & 0xFF,
-                index + length < to ? octets[index + length] & 0xFF : -1);
+        checkSubpart(Objects.requireNonNull(octets, "octets").length, from, to, index, length);
+        return Utf8SyntaxException.words(Objects.requireNonNull(reason, "reason"), index, length,
+                octets[index] & 0xFF, index + length < to ? octets[index + length] & 0xFF : -1);
     }
 
-    /** {@link #detail(byte[], int, int, Reason, int, int)} of a buffer's octets, by absolute index. */
+    /**
+     * {@link #detail(byte[], int, int, Reason, int, int)} of a buffer's octets, by absolute index.
+     *
+     * @throws IndexOutOfBoundsException if the range is not within the buffer's limit, or the subpart, {@code length}
+     *                                   octets and at least one from {@code index}, is not within the range
+     * @throws NullPointerException      if {@code octets} or {@code reason} is null
+     */
     static String detail(ByteBuffer octets, int from, int to, Reason reason, int index, int length) {
-        return Utf8SyntaxException.words(reason, index, length, octets.get(index) & 0xFF,
-                index + length < to ? octets.get(index + length) & 0xFF : -1);
+        checkSubpart(Objects.requireNonNull(octets, "octets").limit(), from, to, index, length);
+        return Utf8SyntaxException.words(Objects.requireNonNull(reason, "reason"), index, length,
+                octets.get(index) & 0xFF, index + length < to ? octets.get(index + length) & 0xFF : -1);
+    }
+
+    private static void checkSubpart(int octets, int from, int to, int index, int length) {
+        Objects.checkFromToIndex(from, to, octets);
+        if (length < 1 || index < from || index > to - length) {
+            throw new IndexOutOfBoundsException(
+                    "a subpart of " + length + " at index " + index + " is not within [" + from + ", " + to + ")");
+        }
     }
 }

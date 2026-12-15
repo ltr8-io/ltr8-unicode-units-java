@@ -108,16 +108,18 @@ Utf8.read(octets, (o, from, to) -> true, (o, from, to, reason, index, length) ->
 
 Bytes allocated per call, for `naïve café, 日本 costs 5€ 😀 and more`, 35 UTF-16 units and 45 octets of UTF-8, refused
 with a surrogate's encoding, `ED A0 80`, in place of the euro sign's. **Beyond the value** is what a successful call
-allocates and drops: its bytes less those of the value built directly. A decode's value is the JDK's
-`new String(octets, UTF_8)` of the same octets, which allocates 288 bytes here for a `String` of 112; a quotation's is
-the same `String` built from its Latin-1 octets. For a form that returns a number or a `boolean`, the figure is
-everything it allocates. A thrown refusal is the exception, its message and its stack trace, most of it the stack
-trace, which grows with the caller's stack: these were measured with the call made from a frame 93 deep.
+allocates and drops: its bytes less those of the value built directly, as the call builds it. A decode's value is the
+JDK's `new String(octets, UTF_8)` of the same octets, which allocates 288 bytes here for a `String` of 112, and 312 on
+JDK 27; a quotation's is its text copied into a new `String`, as its `StringBuilder` copies it. For a form that returns
+a number or a `boolean`, the figure is everything it allocates. A thrown refusal is the exception, its message and its
+stack trace, most of it the stack trace, which grows with the caller's stack: these were measured with the call made
+from a frame 103 deep.
 
 A text is read by index and never copied, so a whole text, a range `[from, to)`, a `StringBuilder`, a `byte[]` and a
 heap `ByteBuffer` cost the same. A direct `ByteBuffer` is read in place too, but the JDK's decoder takes an array, so a
-decode or a quotation copies the octets it reads. A decode whose text holds U+FFFD asks the JDK's reporting decoder
-whether the octets encode it, and so does a refused one, before the scan names why. Each is measured.
+decode or a quotation copies the octets it reads. A decode whose text holds U+FFFD scans the octets, which allocates
+nothing, to tell their own U+FFFD from a substitute. A refused decode has built the JDK's text before the scan refuses
+it, so its figure is what it allocates beyond that text: the exception `check` throws.
 
 | Entry point | Returns | Beyond the value, on success | Refusal, throwing | Refusal, not throwing |
 |---|---|---|---|---|
@@ -126,12 +128,12 @@ whether the octets encode it, and so does a refused one, before the scan names w
 | `Utf16.length`, ill-formed octets among them, and `loneSurrogateIndex` | `int` | 0 | | |
 | `Utf16.index`, `Utf8.index` and `CodePoints.index`, of text or octets, ill-formed octets and an index inside a character among them | `int` | 0 | | |
 | `Utf8.isValid` | `boolean` | 0 | | 0 |
-| `Utf8.check` | | 0 | 3,704 | |
-| `Utf8.decode`: a `byte[]`, a range, a heap `ByteBuffer` | `String` (288) | 0 | 4,256: the JDK's text and its reporting decoder, then the exception | |
-| the same, a direct `ByteBuffer`, whole or ranged | `String` (288) | 64: its octets, copied to an array | 4,328 | |
-| the same, octets that encode U+FFFD | `String` (288) | 264: the JDK's reporting decoder, a buffer for its text and one over the octets; 336 from a direct `ByteBuffer` | | |
+| `Utf8.check` | | 0 | 3,048 | |
+| `Utf8.decode`: a `byte[]`, a range, a heap `ByteBuffer` | `String` (288) | 0 | 3,048 beyond the JDK's text, which it builds first | |
+| the same, a direct `ByteBuffer`, whole or ranged | `String` (288) | 64: its octets, copied to an array | 3,112 beyond the JDK's text | |
+| the same, octets that encode U+FFFD | `String` (288) | 0; 64 from a direct `ByteBuffer`, its octets copied | | |
 | `Utf8.read` with the caller's functions | what they return | 0 | | 0 |
-| the same with `Utf8Refusal.throwing()` | | | 3,704 | |
+| the same with `Utf8Refusal.throwing()` | | | 3,048 | |
 | `Quote.of`: a `String`, a range, a `StringBuilder`, a `byte[]`, a heap `ByteBuffer` | `String` (56 for 12 code points, 88 for 40 of 72 and `...`) | the `StringBuilder` it is written in: 64 for 12 code points, 88 for 72; 96 for 5 with 2 escaped, which grow it once | | |
 | the same, a direct `ByteBuffer` of 72 code points | `String` (88) | 184: the builder, and the 74 octets read, at most 164, copied to an array | | |
 
@@ -142,20 +144,28 @@ Measured on JDK 25.0.2 (Oracle HotSpot, 64-bit, arm64), with compressed oops and
 object headers, **in the interpreter** (`-Xint`). The interpreter allocates exactly what the bytecode does, the same
 on every run; compiled code only allocates less. Under the JIT a quotation of octets allocates 24 bytes less, and
 every other figure measured the same, a thrown refusal's apart, which follows the caller's stack. So each figure is
-the most a call allocates.
+the most a call allocates. Each is the same on JDK 21 and JDK 27, whose default is compact object headers: the
+measurement turns them off, so that one layout is measured.
 
-`UnitsParseAllocationTest` holds every figure, asserting zero where it is zero and otherwise a ceiling a quarter
-above it. `./gradlew parseAllocation` runs it, and `test` runs it.
+`UnitsParseAllocationTest` holds every figure, asserting each exactly. `./gradlew parseAllocation` runs it, and `test`
+runs it.
 
 ## Speed
 
 A scan of octets skips ASCII eight octets at a time and reads the rest a sequence at a time, and a bound stops as
 soon as the rest cannot change its answer. Where the JDK answers the same question faster, it answers. `Utf8.decode`
-is `new String(octets, UTF_8)`, whose text stands where it holds no U+FFFD or the JDK's reporting decoder reads the
-octets; only octets that decoder refuses are scanned, for the reason and the index. Over a `String`,
+is `new String(octets, UTF_8)`, whose text stands where it holds no U+FFFD; where it holds one, the octets are
+scanned, which tells their own U+FFFD from a substitute and finds a refusal's reason and index. Over a `String`,
 `CodePoints.length`, `CodePoints.index`, `Utf16.index` and the code-point bounds count with `String.codePointCount`.
 Over ASCII the scans of octets run faster than the JDK's decoders; over mixed text each code point is a branch, and
 from 256 octets each figure over a `String` or octets is within a fifth of the JDK's nearest.
+
+A refused decode costs one JDK decode and a scan to the octet refused: no more than accepting a text of the same
+length that the JDK holds in UTF-16, as it holds any text with a character beyond Latin-1, U+FFFD among them. Of
+16 MiB, the median of 9 calls: refused at its first octet, 12 ms and 50 MB, all of it the JDK's text; refused at its
+last, 8.7 ms and 50 MB; accepted with U+FFFD first, 15 ms and 84 MB, and with a euro sign first, 17 ms and 84 MB;
+and accepted as ASCII, 4.4 ms and 17 MB. A caller with large untrusted input calls `Utf8.check` first, which stops at
+the first octet it refuses and allocates only the exception.
 
 Nanoseconds a call, and MB/s of the octets at 64 KiB, each cell ASCII / mixed text, median of 14 timed runs over two
 JVMs, each entry in a JVM of its own, JIT warmed, JDK 25.0.2, Apple M3 Max, with the JDK's nearest call beneath. Each
@@ -174,7 +184,7 @@ interquartile range is within a tenth of the median but where a cell gives it, a
 | `CodePoints.length`, a direct `ByteBuffer` | 4.0 / 17 | 12 / 297 | 97 / 6,044 | 47,748 / 709 |
 | `Utf16.length`, a `byte[]` | 2.4 / 18 | 12 (10-12) / 305 | 126 (111-140) / 6,033 | 44,117 (37,716-48,607) / 701 |
 | `Utf16.length`, a direct `ByteBuffer` | 4.0 / 18 | 12 / 305 | 98 / 5,895 | 45,641 / 685 |
-| the JDK: `new String(octets, UTF_8).length()` | 6.3 / 28 | 16 / 258 | 174 / 5,364 | 31,280 / 788 |
+| the JDK: `new String(octets, UTF_8).length()` | 6.3 / 26 | 15 / 257 | 172 / 5,420 | 31,420 / 797 |
 | `Utf8.length`, a `String` | 7.4 / 14 | 54 / 230 | 680 / 4,610 | 6,305 / 874 |
 | `Utf8.length`, a `StringBuilder` | 34 / 48 | 608 / 527 | 8,380 / 8,243 | 486 / 511 |
 | the JDK: `getBytes(UTF_8).length` | 4.2 / 14 | 17 / 266 | 154 / 4,949 | 30,205 (27,368-32,888) / 850 |
@@ -185,10 +195,10 @@ interquartile range is within a tenth of the median but where a cell gives it, a
 | `Utf8.check`, a `byte[]` | 2.2 / 17 | 13 (12-29) / 283 | 129 (111-185) / 5,781 | 47,813 / 729 |
 | `Utf8.read`, a `byte[]`, with the caller's functions | 2.2 / 17 | 12 / 277 | 113 / 5,701 | 48,500 / 727 |
 | the JDK: a `CharsetDecoder` set to `REPORT`, into a `CharBuffer` it reuses | 9.4 / 17 | 20 / 257 | 169 / 5,529 | 21,191 / 790 |
-| `Utf8.decode`, a `byte[]` | 6.7 / 41 | 17 / 284 | 181 / 5,535 | 31,176 / 757 |
-| `Utf8.decode`, a direct `ByteBuffer` | 11 / 58 | 28 / 300 | 317 / 5,684 | 16,720 / 734 |
-| the JDK: `new String(octets, UTF_8)`, which substitutes | 6.3 / 28 | 16 / 258 | 174 / 5,364 | 31,280 / 788 |
-| the JDK: a `CharsetDecoder` set to `REPORT`, `decode(ByteBuffer).toString()` | 18 / 29 | 39 / 279 | 535 / 5,796 | 8,811 / 765 |
+| `Utf8.decode`, a `byte[]` | 6.6 / 42 | 17 / 297 | 181 / 5,562 | 30,985 / 741 |
+| `Utf8.decode`, a direct `ByteBuffer` | 12 / 58 | 28 / 303 | 317 / 5,562 | 16,727 / 747 |
+| the JDK: `new String(octets, UTF_8)`, which substitutes | 6.3 / 26 | 15 / 257 | 172 / 5,420 | 31,420 / 797 |
+| the JDK: a `CharsetDecoder` set to `REPORT`, `decode(ByteBuffer).toString()` | 18 / 29 | 40 / 282 | 537 / 5,798 | 8,633 / 763 |
 
 A `String` is answered in its own loop, so the other types reaching the entry point cost it nothing. A
 `StringBuilder` is read through a `charAt` the JIT no longer inlines once more than two types have reached it, as is

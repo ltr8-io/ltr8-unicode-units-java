@@ -1,8 +1,6 @@
 package io.ltr8.unicode.units;
 
 import java.nio.ByteBuffer;
-import java.nio.CharBuffer;
-import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
@@ -378,8 +376,11 @@ public final class Utf8 {
     public static String decode(byte[] octets, int from, int to) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(octets, "octets").length);
         String text = TEXT.value(octets, from, to);
-        return text.indexOf('\uFFFD') < 0 || reported(ByteBuffer.wrap(octets, from, to - from)) ? text
-                : read(octets, from, to, TEXT, Utf8Refusal.throwing());
+        if (text.indexOf('\uFFFD') < 0) {
+            return text;
+        }
+        long judged = Sequences.refusal(octets, from, to);
+        return judged == Sequences.WELL_FORMED ? text : refused(octets, from, to, judged, Utf8Refusal.throwing());
     }
 
     /**
@@ -402,8 +403,11 @@ public final class Utf8 {
     public static String decode(ByteBuffer octets, int from, int to) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(octets, "octets").limit());
         String text = BUFFER_TEXT.value(octets, from, to);
-        return text.indexOf('\uFFFD') < 0 || reported(octets.duplicate().limit(to).position(from)) ? text
-                : read(octets, from, to, BUFFER_TEXT, Utf8Refusal.throwing());
+        if (text.indexOf('\uFFFD') < 0) {
+            return text;
+        }
+        long judged = refusal(octets, from, to);
+        return judged == Sequences.WELL_FORMED ? text : refused(octets, from, to, judged, Utf8Refusal.throwing());
     }
 
     /**
@@ -430,11 +434,8 @@ public final class Utf8 {
         Objects.requireNonNull(value, "value");
         Objects.requireNonNull(refusal, "refusal");
         long judged = Sequences.refusal(octets, from, to);
-        if (judged == Sequences.WELL_FORMED) {
-            return value.value(octets, from, to);
-        }
-        int index = Sequences.index(judged);
-        return refusal.refuse(octets, from, to, Sequences.reason(judged), index, Sequences.subpart(octets, index, to));
+        return judged == Sequences.WELL_FORMED ? value.value(octets, from, to)
+                : refused(octets, from, to, judged, refusal);
     }
 
     /**
@@ -459,9 +460,17 @@ public final class Utf8 {
         Objects.requireNonNull(value, "value");
         Objects.requireNonNull(refusal, "refusal");
         long judged = refusal(octets, from, to);
-        if (judged == Sequences.WELL_FORMED) {
-            return value.value(octets, from, to);
-        }
+        return judged == Sequences.WELL_FORMED ? value.value(octets, from, to)
+                : refused(octets, from, to, judged, refusal);
+    }
+
+    private static <T> T refused(byte[] octets, int from, int to, long judged, Utf8Refusal<byte[], T> refusal) {
+        int index = Sequences.index(judged);
+        return refusal.refuse(octets, from, to, Sequences.reason(judged), index, Sequences.subpart(octets, index, to));
+    }
+
+    private static <T> T refused(ByteBuffer octets, int from, int to, long judged,
+            Utf8Refusal<ByteBuffer, T> refusal) {
         int index = Sequences.index(judged);
         return refusal.refuse(octets, from, to, Sequences.reason(judged), index, Sequences.subpart(octets, index, to));
     }
@@ -471,9 +480,10 @@ public final class Utf8 {
     private static final Utf8Value<ByteBuffer, Void> BUFFER_NOTHING = (octets, from, to) -> null;
 
     // A decode is the JDK's substituting decoder, which measured faster than any judgement before it: a U+FFFD in its
-    // text is the octets' own or its substitute, which the JDK's reporting decoder tells apart, and only octets that
-    // decoder refuses are scanned, for the reason and index it cannot give. In a read, the value is called on octets
-    // already judged, so it substitutes nothing.
+    // text is the octets' own or its substitute, and only then are the octets scanned, which tells the two apart and
+    // finds the reason and index. The JDK's reporting decoder could tell them apart too, but it decodes the whole
+    // input again, into a buffer twice its length, before the scan could begin: a refusal would cost several times an
+    // acceptance. In a read, the value is called on octets already judged, so it substitutes nothing.
     private static final Utf8Value<byte[], String> TEXT =
             (octets, from, to) -> new String(octets, from, to - from, StandardCharsets.UTF_8);
 
@@ -485,15 +495,6 @@ public final class Utf8 {
         octets.get(from, copy);
         return new String(copy, StandardCharsets.UTF_8);
     };
-
-    /** Whether the JDK's reporting decoder reads the buffer's remaining octets as UTF-8. */
-    private static boolean reported(ByteBuffer octets) {
-        return !StandardCharsets.UTF_8.newDecoder()
-                .onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT)
-                .decode(octets, CharBuffer.allocate(octets.remaining()), true)
-                .isError();
-    }
 
     /** The first refusal in the buffer's range, its index absolute in the buffer, or {@link Sequences#WELL_FORMED}. */
     private static long refusal(ByteBuffer octets, int from, int to) {

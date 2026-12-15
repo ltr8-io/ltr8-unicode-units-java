@@ -155,11 +155,14 @@ Each is easy to break silently; the test that holds it is named.
   fails first, at the sequence's first octet, with the length of its maximal subpart; nothing is replaced with U+FFFD
   and a byte order mark is kept (`Utf8Test.eachRefusalNamesItsReasonTheSequencesFirstOctetAndItsSubpart`,
   `Utf8Test.checkRefusesWhatDecodeRefusesAndPassesWhatItDecodes`, `HubVectorsTest`).
-- **`Utf8.decode`'s text stands only where it holds no U+FFFD or the JDK's reporting decoder reads the octets.**
+- **`Utf8.decode`'s text stands only where it holds no U+FFFD or the scan finds the octets well-formed.**
   `new String(…, UTF_8)` substitutes U+FFFD for what it cannot decode, so returning its text unchecked substitutes.
-  `Sequences` scans only what the reporting decoder refuses, for the reason and index
+  `Sequences` tells the two apart, and not the JDK's reporting decoder, which decodes the whole input again before
+  the scan could name the reason and index: so a refusal costs one JDK decode and a scan, and allocates nothing beyond
+  the JDK's text but the exception
   (`Utf8Test.aReplacementCharacterTheOctetsEncodeIsDecodedAndOneAfterItIsNotTheRefusal`,
-  `AgreementTest.utf8AgreesWithTheJdksReportingDecoder`, the suite's `replacement-character` family).
+  `AgreementTest.utf8AgreesWithTheJdksReportingDecoder`, `UnitsParseAllocationTest.utf8Judged`, the suite's
+  `replacement-character` family).
 - **Ill-formed octets count by Unicode §3.9's maximal subparts, and the JDK is not the oracle for a surrogate's
   encoding.** For `ED` then `A0`–`BF` the JDK writes one U+FFFD where §3.9, `TextDecoder` and Python write one per
   octet: `ED A0 80` is three here. `AgreementTest.lengthsOverUtf8AgreeWithTheJdksSubstitutingDecoders` rewrites that
@@ -170,8 +173,10 @@ Each is easy to break silently; the test that holds it is named.
   (`CodePointsTest.aLengthCountsALoneSurrogateOneInEveryCharSequence`,
   `Utf8Test.aLengthCountsALoneSurrogateAndACutPairAsUFFFDsThreeOctets`,
   `Utf8Test.aLoneSurrogatesThreeOctetsAreNotWhatTheJdkWrites`).
-- **A bound answers as the length does, at every limit**, from the length in units alone where that settles it, and
-  without overflow at either end (`AgreementTest.theBoundsAgreeWithTheLengthsAtEveryLimitAroundThem`,
+- **A bound answers as the length does, at every limit**, from the length in units alone where that settles it,
+  reading no further than its answer needs, and without overflow at either end
+  (`AgreementTest.theBoundsAgreeWithTheLengthsAtEveryLimitAroundThem`, `BoundStopTest`, which counts the reads of a
+  `CharSequence` and of a direct `ByteBuffer`, whose `String` and `byte[]` copies no probe can watch,
   `AgreementTest.theCodePointBoundsOverUtf8AgreeWithTheLengthAtEveryLimitAroundIt`,
   `CodePointsTest.theBoundsReadNoCharacterWhereTheLengthInUnitsSettlesThem`,
   `CodePointsTest.aLimitPastEitherEndAnswersWithoutOverflow`, and the same two of `Utf8Test`).
@@ -200,12 +205,16 @@ Each is easy to break silently; the test that holds it is named.
   and nothing here catches one
   (`Utf8Test.readAnswersARefusalWithWhatTheRefusalReturnsAndTheThrowingOneThrowsWhatCheckThrows`,
   `UnitsParseAllocationTest.utf8Judged`).
-- **The allocation figures the README states hold**, measured in the interpreter: exactly where a figure is zero, and
-  otherwise under a ceiling a quarter above it (`UnitsParseAllocationTest`, run by `parseAllocation`). The value a call
-  is measured against is built as the call builds it, so that what the JDK spends on it cancels.
+- **The allocation figures the README states hold**, measured in the interpreter, each exactly
+  (`UnitsParseAllocationTest`, run by `parseAllocation`). The value a call is measured against is built as the call
+  builds it, so that what the JDK spends on it cancels. They are of one object layout, which `parseAllocation` sets,
+  since JDK 27's default differs, and a thrown refusal's of a stack made up to a fixed depth, since the runner's is
+  not. A refusal's message is built without `String.format`, whose `Formatter` allocates differently on each JDK.
+- **The public types and members are those of the hub's `docs/surface.md`** (`PublicSurfaceTest`).
 - **Every case of the hub's suite runs and passes, skipping none**, the count of each family asserted
-  (`HubVectorsTest`). A failing case is a defect of the library or of the case, and either is a hub issue; neither the
-  reader nor the case is bent to pass.
+  (`HubVectorsTest`). An index refused is an `IndexOutOfBoundsException` itself: a subclass, as an array's own, is an
+  index the library did not check. A failing case is a defect of the library or of the case, and either is a hub
+  issue; neither the reader nor the case is bent to pass.
 
 ## Speed
 

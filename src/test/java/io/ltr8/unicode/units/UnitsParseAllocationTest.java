@@ -43,7 +43,12 @@ class UnitsParseAllocationTest {
 
     /** The same octets with U+FFFD's own encoding, {@code EF BF BD}, in place of the euro sign's. */
     private static final byte[] REPLACEMENT = TEXT.replace('€', '\uFFFD').getBytes(StandardCharsets.UTF_8);
+    private static final ByteBuffer REPLACEMENT_HEAP = ByteBuffer.wrap(REPLACEMENT);
     private static final ByteBuffer REPLACEMENT_DIRECT = direct(REPLACEMENT);
+
+    /** What the README states a thrown refusal of these octets costs, and a direct buffer's octets copied. */
+    private static final long REFUSAL_BYTES = 3_048;
+    private static final long COPY_BYTES = 64;
 
     /** A value function and a refusal that capture nothing and return what they hold. */
     private static final Object HELD = new Object();
@@ -124,9 +129,9 @@ class UnitsParseAllocationTest {
         ledger.none("check byte[] ranged", () -> Utf8.check(OCTETS_IN_BUFFER, FROM, OCTETS_TO));
         ledger.none("check heap ByteBuffer", () -> Utf8.check(HEAP));
         ledger.none("check direct ByteBuffer", () -> Utf8.check(DIRECT));
-        ledger.throwsAtMost("check byte[] refused", Utf8SyntaxException.class, () -> Utf8.check(REFUSED), 4_630);
-        ledger.throwsAtMost("check direct ByteBuffer refused", Utf8SyntaxException.class,
-                () -> Utf8.check(REFUSED_DIRECT), 4_630);
+        ledger.throwsExactly("check byte[] refused", Utf8SyntaxException.class, () -> Utf8.check(REFUSED), REFUSAL_BYTES);
+        ledger.throwsExactly("check direct ByteBuffer refused", Utf8SyntaxException.class,
+                () -> Utf8.check(REFUSED_DIRECT), REFUSAL_BYTES);
 
         // The value is the JDK's own String of the same octets, which is what a decode hands them to.
         Runnable text = () -> sink = new String(OCTETS, StandardCharsets.UTF_8);
@@ -134,22 +139,25 @@ class UnitsParseAllocationTest {
         ledger.noneBeyond("decode byte[] ranged", () -> sink = Utf8.decode(OCTETS_IN_BUFFER, FROM, OCTETS_TO), text);
         ledger.noneBeyond("decode heap ByteBuffer", () -> sink = Utf8.decode(HEAP), text);
         // A direct buffer's octets are copied to an array for the JDK's decoder: 64 bytes for these 45.
-        ledger.beyondAtMost("decode direct ByteBuffer", () -> sink = Utf8.decode(DIRECT), text, 80);
-        ledger.beyondAtMost("decode direct ByteBuffer ranged",
-                () -> sink = Utf8.decode(DIRECT_IN_BUFFER, FROM, OCTETS_TO), text, 80);
-        // A U+FFFD in the JDK's text sends the octets to its reporting decoder, which a refusal also passes through
-        // before the scan: the decoder, a buffer for its text and one over the octets.
+        ledger.beyond("decode direct ByteBuffer", () -> sink = Utf8.decode(DIRECT), text, COPY_BYTES);
+        ledger.beyond("decode direct ByteBuffer ranged", () -> sink = Utf8.decode(DIRECT_IN_BUFFER, FROM, OCTETS_TO),
+                text, COPY_BYTES);
+        // A U+FFFD in the JDK's text sends the octets to the scan, which allocates nothing.
         Runnable replacement = () -> sink = new String(REPLACEMENT, StandardCharsets.UTF_8);
-        ledger.beyondAtMost("decode byte[] holding U+FFFD", () -> sink = Utf8.decode(REPLACEMENT), replacement,
-                330);
-        ledger.beyondAtMost("decode direct ByteBuffer holding U+FFFD", () -> sink = Utf8.decode(REPLACEMENT_DIRECT),
-                replacement, 420);
-        ledger.throwsAtMost("decode byte[] refused", Utf8SyntaxException.class, () -> sink = Utf8.decode(REFUSED),
-                5_320);
-        ledger.throwsAtMost("decode heap ByteBuffer refused", Utf8SyntaxException.class,
-                () -> sink = Utf8.decode(REFUSED_HEAP), 5_320);
-        ledger.throwsAtMost("decode direct ByteBuffer refused", Utf8SyntaxException.class,
-                () -> sink = Utf8.decode(REFUSED_DIRECT), 5_410);
+        ledger.noneBeyond("decode byte[] holding U+FFFD", () -> sink = Utf8.decode(REPLACEMENT), replacement);
+        ledger.noneBeyond("decode heap ByteBuffer holding U+FFFD", () -> sink = Utf8.decode(REPLACEMENT_HEAP),
+                replacement);
+        ledger.beyond("decode direct ByteBuffer holding U+FFFD", () -> sink = Utf8.decode(REPLACEMENT_DIRECT),
+                replacement, COPY_BYTES);
+        // A refused decode has built the JDK's text before the scan finds the refusal, and then throws what check
+        // throws.
+        Runnable substituted = () -> sink = new String(REFUSED, StandardCharsets.UTF_8);
+        ledger.throwsBeyond("decode byte[] refused", Utf8SyntaxException.class, () -> sink = Utf8.decode(REFUSED),
+                substituted, REFUSAL_BYTES);
+        ledger.throwsBeyond("decode heap ByteBuffer refused", Utf8SyntaxException.class,
+                () -> sink = Utf8.decode(REFUSED_HEAP), substituted, REFUSAL_BYTES);
+        ledger.throwsBeyond("decode direct ByteBuffer refused", Utf8SyntaxException.class,
+                () -> sink = Utf8.decode(REFUSED_DIRECT), substituted, COPY_BYTES + REFUSAL_BYTES);
 
         ledger.none("read byte[], the caller's functions", () -> sink = Utf8.read(OCTETS, VALUE, REFUSAL));
         ledger.none("read byte[] ranged, the caller's functions",
@@ -163,10 +171,10 @@ class UnitsParseAllocationTest {
                 () -> sink = Utf8.read(REFUSED_HEAP, BUFFER_VALUE, BUFFER_REFUSAL));
         ledger.none("read direct ByteBuffer refused, the caller's functions",
                 () -> sink = Utf8.read(REFUSED_DIRECT, BUFFER_VALUE, BUFFER_REFUSAL));
-        ledger.throwsAtMost("read byte[] refused, throwing()", Utf8SyntaxException.class,
-                () -> sink = Utf8.read(REFUSED, VALUE, Utf8Refusal.throwing()), 4_630);
-        ledger.throwsAtMost("read direct ByteBuffer refused, throwing()", Utf8SyntaxException.class,
-                () -> sink = Utf8.read(REFUSED_DIRECT, BUFFER_VALUE, Utf8Refusal.throwing()), 4_630);
+        ledger.throwsExactly("read byte[] refused, throwing()", Utf8SyntaxException.class,
+                () -> sink = Utf8.read(REFUSED, VALUE, Utf8Refusal.throwing()), REFUSAL_BYTES);
+        ledger.throwsExactly("read direct ByteBuffer refused, throwing()", Utf8SyntaxException.class,
+                () -> sink = Utf8.read(REFUSED_DIRECT, BUFFER_VALUE, Utf8Refusal.throwing()), REFUSAL_BYTES);
     }
 
     @Test
@@ -231,26 +239,23 @@ class UnitsParseAllocationTest {
         String latinInBuffer = "x=" + latin;
         ByteBuffer latinHeap = ByteBuffer.wrap(latinOctets);
         ByteBuffer latinDirect = direct(latinOctets);
-        // Each value is the quotation built directly, as Latin-1, over a fresh copy. Beyond it is the StringBuilder
+        // Each value is the quotation copied into a new String, as its builder's is. Beyond it is the StringBuilder
         // the quotation is written in, and for a direct buffer the head of its octets, copied to an array.
-        ledger.beyondAtMost("of String, 12 code points", () -> sink = Quote.of(plain), value(plain), 80);
-        ledger.beyondAtMost("of String, 2 of 5 code points escaped", () -> sink = Quote.of(escaped), value(escaped),
-                120);
-        ledger.beyondAtMost("of String, 72 code points", () -> sink = Quote.of(latin), value(latin), 110);
-        ledger.beyondAtMost("of String ranged, 72 code points",
-                () -> sink = Quote.of(latinInBuffer, FROM, FROM + latin.length()), value(latin), 110);
-        ledger.beyondAtMost("of StringBuilder, 72 code points", () -> sink = Quote.of(latinBuilder), value(latin),
-                110);
-        ledger.beyondAtMost("of byte[], 72 code points", () -> sink = Quote.of(latinOctets), value(latin), 110);
-        ledger.beyondAtMost("of heap ByteBuffer, 72 code points", () -> sink = Quote.of(latinHeap), value(latin),
-                110);
-        ledger.beyondAtMost("of direct ByteBuffer, 72 code points", () -> sink = Quote.of(latinDirect), value(latin),
-                230);
+        ledger.beyond("of String, 12 code points", () -> sink = Quote.of(plain), value(plain), 64);
+        ledger.beyond("of String, 2 of 5 code points escaped", () -> sink = Quote.of(escaped), value(escaped), 96);
+        ledger.beyond("of String, 72 code points", () -> sink = Quote.of(latin), value(latin), 88);
+        ledger.beyond("of String ranged, 72 code points",
+                () -> sink = Quote.of(latinInBuffer, FROM, FROM + latin.length()), value(latin), 88);
+        ledger.beyond("of StringBuilder, 72 code points", () -> sink = Quote.of(latinBuilder), value(latin), 88);
+        ledger.beyond("of byte[], 72 code points", () -> sink = Quote.of(latinOctets), value(latin), 88);
+        ledger.beyond("of heap ByteBuffer, 72 code points", () -> sink = Quote.of(latinHeap), value(latin), 88);
+        ledger.beyond("of direct ByteBuffer, 72 code points", () -> sink = Quote.of(latinDirect), value(latin), 184);
     }
 
+    /** The quotation built from its characters, a copy into a new {@code String}, as its builder's is. */
     private static Runnable value(String text) {
-        byte[] latin1 = Quote.of(text).getBytes(StandardCharsets.ISO_8859_1);
-        return () -> sink = new String(latin1, StandardCharsets.ISO_8859_1);
+        char[] quoted = Quote.of(text).toCharArray();
+        return () -> sink = new String(quoted);
     }
 
     private static AllocationProbe.Ledger ledger(String title) {

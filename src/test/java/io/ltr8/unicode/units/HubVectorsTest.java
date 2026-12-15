@@ -489,10 +489,9 @@ class HubVectorsTest {
         String answered;
         try {
             answered = shown(read.get());
-        } catch (IndexOutOfBoundsException e) {
-            answered = "OUT_OF_RANGE";
         } catch (RuntimeException | StackOverflowError e) {
-            answered = "raised " + e;
+            // The class itself: a subclass, as an array's own, is an index the library failed to check.
+            answered = e.getClass() == IndexOutOfBoundsException.class ? "OUT_OF_RANGE" : "raised " + e;
         }
         if (!answered.equals(expected)) {
             differences.add(name + " answered " + answered + ", expected " + expected);
