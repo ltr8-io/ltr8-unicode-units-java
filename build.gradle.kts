@@ -56,8 +56,12 @@ val parseAllocation = tasks.register<Test>("parseAllocation") {
     classpath = sourceSets["test"].runtimeClasspath
     filter { includeTestsMatching("*ParseAllocationTest") }
     // The figures are of one object layout, the one every JDK from 21 to 26 has by default: from 27 the default is
-    // compact object headers, which 21 does not know of, so the flag is ignored there.
-    jvmArgs("-Xint", "-XX:+IgnoreUnrecognizedVMOptions", "-XX:-UseCompactObjectHeaders")
+    // compact object headers, which 21 does not know of, so the flag is ignored there. On 24 it is experimental, and
+    // the JVM does not start unless the flag is unlocked first.
+    jvmArgs(
+        "-Xint", "-XX:+IgnoreUnrecognizedVMOptions", "-XX:+UnlockExperimentalVMOptions",
+        "-XX:-UseCompactObjectHeaders",
+    )
 }
 
 tasks.test {
