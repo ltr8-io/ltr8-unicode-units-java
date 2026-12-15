@@ -55,6 +55,8 @@ val parseAllocation = tasks.register<Test>("parseAllocation") {
     testClassesDirs = sourceSets["test"].output.classesDirs
     classpath = sourceSets["test"].runtimeClasspath
     filter { includeTestsMatching("*ParseAllocationTest") }
+    // A JVM without the allocation counter would otherwise skip every claim and read green.
+    systemProperty("ltr8.allocation.required", "true")
     // The figures are of one object layout, the one every JDK from 21 to 26 has by default: from 27 the default is
     // compact object headers, which 21 does not know of, so the flag is ignored there. On 24 it is experimental, and
     // the JVM does not start unless the flag is unlocked first.

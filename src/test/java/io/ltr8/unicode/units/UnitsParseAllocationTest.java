@@ -2,6 +2,7 @@ package io.ltr8.unicode.units;
 
 import static io.ltr8.unicode.units.AllocationProbe.sink;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.ByteBuffer;
@@ -61,7 +62,12 @@ class UnitsParseAllocationTest {
 
     @BeforeAll
     static void measurable() {
-        assumeTrue(AllocationProbe.supported(), "needs HotSpot's per-thread allocation counter");
+        String needs = "needs HotSpot's per-thread allocation counter";
+        if (Boolean.getBoolean("ltr8.allocation.required")) {
+            assertTrue(AllocationProbe.supported(), needs);
+        } else {
+            assumeTrue(AllocationProbe.supported(), needs);
+        }
     }
 
     @Test

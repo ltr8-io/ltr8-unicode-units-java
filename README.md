@@ -315,11 +315,13 @@ holds that commit, and otherwise from GitHub. Without it the tests fail, saying 
 
 ## Issues and contributions
 
-Every port of the project answers the same questions, and the same version number means the same answers in each.
-The hub keeps the project's conformance suite, texts and octets and the answers every port must give, and this
-library passes every case of it at the hub commit its file `SUITE_PIN` names. The hub's
+This library is the Java port of the ltr8-unicode-units project, whose hub is
+[ltr8-io/ltr8-unicode-units](https://github.com/ltr8-io/ltr8-unicode-units). Every port of the project answers the
+same questions, and the same version number means the same answers in each. The hub keeps the project's conformance
+suite, texts and octets and the answers every port must give, and this library passes every case of it at the hub
+commit its file `SUITE_PIN` names. The hub's
 [`docs/surface.md`](https://github.com/ltr8-io/ltr8-unicode-units/blob/main/docs/surface.md) gives each question's
-name in each port.
+name in each port. The project's documentation is published at https://ltr8.io.
 
 A problem with this library, or with the project, is reported at the hub's
 [issues](https://github.com/ltr8-io/ltr8-unicode-units/issues), whichever port it concerns. Pull requests are not
@@ -330,8 +332,7 @@ issue at the hub, which a pull request to one port cannot do. The hub's
 ## Origin
 
 ltr8-unicode-units is written for [TSON](https://tson.io) (Typed Schema Object Notation), whose texts are bounded in
-code points and UTF-8 octets and whose parsers quote what they refuse. It knows nothing of TSON and is useful without
-it.
+code points and UTF-8 octets. It knows nothing of TSON and is useful without it.
 
 ## Licence
 
