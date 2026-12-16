@@ -73,7 +73,8 @@ Each class but `Quote` is named by the unit it counts. Each takes a `CharSequenc
   or count, as `not UTF-8: the sequence of 2 octets at index 3 is not continued at index 5`, and holds no character
   and no octet of the text or octets refused, and no refusal has a cause. A caller that shows the input, where it may,
   quotes it with `Quote.of`. A refusal of an argument, an index or a value given as a code point, states the
-  argument, which is the caller's own and not the input.
+  argument, which is the caller's own and not the input. Refusals are not meant to be serialized; no serialized form
+  is kept between versions.
 - **Measuring never refuses.** Over UTF-16 a lone surrogate counts as the one code point it is, and as U+FFFD's three
   octets in UTF-8: so `Utf8.length` is not `getBytes(UTF_8).length` where the text holds one, and a caller that must
   agree with what it writes refuses a lone surrogate first, with `Utf16.loneSurrogateIndex`. Over UTF-8 each maximal

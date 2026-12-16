@@ -14,8 +14,6 @@ package io.ltr8.unicode.units;
  */
 public final class Utf8SyntaxException extends IllegalArgumentException {
 
-    private static final long serialVersionUID = 1L;
-
     /**
      * Why a sequence is not RFC 3629's UTF-8: which of the three checks of the Unicode Standard's table of well-formed
      * byte sequences (§3.9, Table 3-7) it fails first, reading its octets in order. These are Python's three, and Rust's
