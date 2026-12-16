@@ -12,7 +12,7 @@ package io.ltr8.unicode.units;
  * subpart (Unicode §3.9): the longest prefix of a well-formed sequence at the index, and at least one octet, so a
  * caller that resynchronises at {@code index() + length()} skips the octets §3.9 replaces with one U+FFFD.
  */
-public final class Utf8SyntaxException extends IllegalArgumentException {
+public final class Utf8SyntaxException extends Utf8Exception {
 
     private static final long serialVersionUID = 1L;
 
@@ -21,7 +21,8 @@ public final class Utf8SyntaxException extends IllegalArgumentException {
      * byte sequences (§3.9, Table 3-7) it fails first, reading its octets in order. These are Python's three, and Rust's
      * {@code Utf8Error} tells the same three apart. An overlong form, a surrogate and a value past U+10FFFF are no
      * reason of their own: each is refused at the octet the table first refuses.
-     * A minor version may add a reason; a caller that matches every reason keeps a default arm.
+     * A minor version may add a reason; a caller that matches every reason keeps a default arm. A new kind of
+     * refusal, a class {@link Utf8Exception} permits, is a change a caller sees: it breaks a switch with no default.
      */
     public enum Reason {
 

@@ -61,14 +61,28 @@ Each class but `Quote` is named by the unit it counts. Each takes a `CharSequenc
 
 - **Decoding never substitutes.** Octets that are not UTF-8 -- an octet that begins no sequence, a sequence not
   continued or cut short, an overlong form, a surrogate, a value past U+10FFFF -- are refused with a
-  `Utf8SyntaxException`. Its `reason()` is which check of the Unicode Standard's Table 3-7 the sequence fails first,
-  Python's three: `INVALID_START`, `INVALID_CONTINUATION` or `TRUNCATED`. Its `index()` is the first octet of the
-  sequence refused, and its `length()` is the octets of that sequence's maximal subpart, so a caller can resume at
-  `index() + length()`. All three are the contract; the message is worded from them alone, and may change.
-  `Utf8.read` hands the same three to a `Utf8Refusal` in place of throwing, the form of refusal function the `ltr8`
-  libraries are built to share, and nothing is caught; `Utf8Refusal.throwing()` is the one place the exception is
-  built, and `Utf8Refusal.detail(reason, index, length)` words a refusal as its message does.
-  A minor version may add a reason; a caller that matches every reason keeps a default arm.
+  `Utf8SyntaxException`, the one kind of the sealed `Utf8Exception`, an `IllegalArgumentException`. Its `reason()`
+  is which check of the Unicode Standard's Table 3-7 the sequence fails first, Python's three: `INVALID_START`,
+  `INVALID_CONTINUATION` or `TRUNCATED`. Its `index()` is the first octet of the sequence refused, and its `length()`
+  is the octets of that sequence's maximal subpart, so a caller can resume at `index() + length()`. All three are the
+  contract; the message is worded from them alone, and may change. `Utf8.read` hands the same three to a
+  `Utf8Refusal` in place of throwing, the form of refusal function the `ltr8` libraries are built to share, and
+  nothing is caught; `Utf8Refusal.throwing()` is the one place the exception is built, and
+  `Utf8Refusal.detail(reason, index, length)` words a refusal as its message does.
+  A caller catches `Utf8Exception` and switches over its kinds, which the compiler checks are all there:
+
+  ```java
+  try {
+      text = Utf8.decode(octets);
+  } catch (Utf8Exception e) {
+      switch (e) {
+          case Utf8SyntaxException s -> report(s.reason(), s.index(), s.length());
+      }
+  }
+  ```
+
+  A minor version may add a reason; a caller that matches every reason keeps a default arm. A new kind of refusal,
+  a class `Utf8Exception` permits, is a change a caller sees: it breaks a switch with no `default`.
 - **A refusal holds nothing of the input, and is safe to log.** Its message states the reason, the index and a length
   or count, as `not UTF-8: the sequence of 2 octets at index 3 is not continued at index 5`, and holds no character
   and no octet of the text or octets refused, and no refusal has a cause. A caller that shows the input, where it may,

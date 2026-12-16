@@ -39,7 +39,7 @@ class RefusalHoldsNothingOfTheInputTest {
     private static final byte[] AROUND = {'Q', 'Z'};
 
     /** The sequences refused, each the refusal of a reason and each form of it the table tells apart. */
-    private static final List<String> REFUSED = List.of("80", "BF", "C0 AF", "C1 BF", "F5 80 80 80", "F8 88 80 80 80",
+    static final List<String> REFUSED = List.of("80", "BF", "C0 AF", "C1 BF", "F5 80 80 80", "F8 88 80 80 80",
             "FF", "C2 51", "E2 82 5A", "F0 9F 98 51", "E2 C0 80", "E0 80 AF", "ED A0 80", "F0 80 80 80",
             "F4 90 80 80", "C2", "E2 82", "F0 9F 98");
 
@@ -118,7 +118,7 @@ class RefusalHoldsNothingOfTheInputTest {
     }
 
     /** A refusal of octets by every path: decoded, checked and read, whole and ranged, an array and each buffer. */
-    private static List<Function<byte[], Executable>> paths() {
+    static List<Function<byte[], Executable>> paths() {
         List<Function<byte[], Executable>> paths = new ArrayList<>();
         paths.add(o -> () -> Utf8.decode(o));
         paths.add(o -> () -> Utf8.check(o));

@@ -2,6 +2,15 @@
 
 What each version of `io.ltr8:ltr8-unicode-units` changed. The versions are the project's, the same in every port.
 
+## Unreleased
+
+`Utf8SyntaxException` extends a new sealed base, `Utf8Exception`, an `IllegalArgumentException` that permits it
+alone, so a caller catches the one base and switches over its kinds with no `default` arm, and the compiler checks
+the switch is complete. A new kind of refusal is a change a caller sees, since it breaks such a switch. The change is
+source- and binary-compatible for 1.0 callers: `Utf8SyntaxException` keeps its name, reasons, accessors, messages and
+`serialVersionUID`, and is still an `IllegalArgumentException`
+([#37](https://github.com/ltr8-io/ltr8-unicode-units/issues/37)).
+
 ## 1.0.0 - 2026-12-15
 
 The first release. It measures a text, or the text UTF-8 octets encode, in code points, UTF-8

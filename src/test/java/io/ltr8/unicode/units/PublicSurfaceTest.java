@@ -43,8 +43,8 @@ class PublicSurfaceTest {
                 }
             }
         }
-        assertEquals(Set.of("CodePoints", "Utf8", "Utf16", "Quote", "Utf8SyntaxException", "Utf8SyntaxException$Reason",
-                "Utf8Value", "Utf8Refusal"), exported);
+        assertEquals(Set.of("CodePoints", "Utf8", "Utf16", "Quote", "Utf8Exception", "Utf8SyntaxException",
+                "Utf8SyntaxException$Reason", "Utf8Value", "Utf8Refusal"), exported);
     }
 
     @Test
@@ -94,11 +94,23 @@ class PublicSurfaceTest {
     }
 
     @Test
-    void theRefusalIsAnIllegalArgumentExceptionOfItsReasonIndexAndLength() {
+    void theRefusalIsAUtf8ExceptionOfItsReasonIndexAndLength() {
         assertEquals(Set.of("reason()", "index()", "length()"), publicMembers(Utf8SyntaxException.class));
-        assertEquals(IllegalArgumentException.class, Utf8SyntaxException.class.getSuperclass());
+        assertEquals(Utf8Exception.class, Utf8SyntaxException.class.getSuperclass());
         assertEquals(List.of("INVALID_START", "INVALID_CONTINUATION", "TRUNCATED"),
                 Arrays.stream(Utf8SyntaxException.Reason.values()).map(Enum::name).toList());
+    }
+
+    @Test
+    void theBaseOfTheRefusalsIsSealedAbstractAndDeclaresNoPublicMember() {
+        assertEquals(Set.of(), publicMembers(Utf8Exception.class));
+        assertEquals(IllegalArgumentException.class, Utf8Exception.class.getSuperclass());
+        assertTrue(Utf8Exception.class.isSealed());
+        assertTrue(Modifier.isAbstract(Utf8Exception.class.getModifiers()));
+        for (Constructor<?> constructor : Utf8Exception.class.getDeclaredConstructors()) {
+            assertFalse(Modifier.isPublic(constructor.getModifiers())
+                    || Modifier.isProtected(constructor.getModifiers()), constructor::toString);
+        }
     }
 
     @Test
