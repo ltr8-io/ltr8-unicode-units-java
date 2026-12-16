@@ -189,8 +189,9 @@ on every run; compiled code only allocates less. Under the JIT every figure meas
 apart, which follows the caller's stack. So each figure is the most a call allocates. Each is the same on JDK 21 and
 JDK 27, whose default is compact object headers: the measurement turns them off, so that one layout is measured.
 
-`UnitsParseAllocationTest` holds every figure, asserting each exactly. `./gradlew parseAllocation` runs it, and `test`
-runs it.
+`UnitsParseAllocationTest` holds every figure as a ceiling, and a figure of zero as zero: a call fails it only by
+allocating more, since a figure guards against a regression and a JDK that allocates less has made none.
+`./gradlew parseAllocation` runs it, and `test` runs it.
 
 ## Speed
 

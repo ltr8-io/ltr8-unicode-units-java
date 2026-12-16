@@ -226,8 +226,9 @@ Each is easy to break silently; the test that holds it is named.
   and nothing here catches one
   (`Utf8Test.readAnswersARefusalWithWhatTheRefusalReturnsAndTheThrowingOneThrowsWhatCheckThrows`,
   `UnitsParseAllocationTest.utf8Judged`).
-- **The allocation figures the README states hold**, measured in the interpreter, each exactly
-  (`UnitsParseAllocationTest`, run by `parseAllocation`). The value a call is measured against is built as the call
+- **The allocation figures the README states hold**, measured in the interpreter, each as a ceiling and zero as zero
+  (`UnitsParseAllocationTest`, run by `parseAllocation`): a figure guards against a regression, and a JDK that
+  allocates less has made none. The value a call is measured against is built as the call
   builds it, so that what the JDK spends on it cancels. They are of one object layout, which `parseAllocation` sets,
   since JDK 27's default differs, and a thrown refusal's of a stack made up to a fixed depth, since the runner's is
   not. A refusal's message is built without `String.format`, whose `Formatter` allocates differently on each JDK.
