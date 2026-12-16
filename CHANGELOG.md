@@ -2,6 +2,13 @@
 
 What each version of `io.ltr8:ltr8-unicode-units` changed. The versions are the project's, the same in every port.
 
+## Unreleased
+
+Serialization is no longer supported: `Utf8SyntaxException` declares no `serialVersionUID`, refusals
+are not meant to be serialized, and no serialized form is kept between versions. A refusal
+serialized under 1.0.0 does not deserialize
+([ltr8-io/ltr8-io-standards#77](https://github.com/ltr8-io/ltr8-io-standards/pull/77)).
+
 ## 1.0.0 - 2026-12-15
 
 The first release. It measures a text, or the text UTF-8 octets encode, in code points, UTF-8
