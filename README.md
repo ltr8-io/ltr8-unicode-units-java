@@ -97,8 +97,8 @@ Each class but `Quote` is named by the unit it counts. Each takes a `CharSequenc
   combining grapheme joiner), with the ranges Unicode reserves for invisible characters it has yet to assign. The
   set is frozen: it does not change with Unicode and is never asked of the runtime, so every runtime and port quotes
   a text alike. Octets are quoted as the text their UTF-8 encodes, each maximal subpart of an ill-formed sequence as
-  one U+FFFD. A quotation is a contract between the ports at one version, which the hub's conformance cases hold; a
-  minor release may change it.
+  one U+FFFD. A quotation is a contract between the ports at one `MAJOR.MINOR`, which the hub's conformance cases
+  hold; a minor release may change it.
   `Quote.escape` writes what the quotation writes between its quotes, of the whole text, so a quotation of 40 code
   points or fewer is `"`, the escape and `"`. An escape has no bound, so a caller bounds the text it escapes: each
   UTF-16 unit or octet in is at most six characters out, `\uXXXX` for an ASCII control, `"` or `\`, and over a text
@@ -329,9 +329,11 @@ holds that commit, and otherwise from GitHub. Without it the tests fail, saying 
 
 This library is the Java port of the ltr8-unicode-units project, whose hub is
 [ltr8-io/ltr8-unicode-units](https://github.com/ltr8-io/ltr8-unicode-units). Every port of the project answers the
-same questions, and the same version number means the same answers in each. The hub keeps the project's conformance
-suite, texts and octets and the answers every port must give, and this library passes every case of it at the hub
-commit its file `SUITE_PIN` names. The hub's
+same questions, and the ports agree on a version's `MAJOR.MINOR`, which means the same answers in each. The patch is
+each port's own: a fix to that port alone, which changes no answer the suite asks for and moves no other port's
+number. The hub keeps the project's conformance suite, texts and octets and the answers every port must give, and this
+library passes every case of it at the hub commit its file `SUITE_PIN` names; the suite at version `MAJOR.MINOR` is
+the hub at the tag `vMAJOR.MINOR.0`. The hub's
 [`docs/surface.md`](https://github.com/ltr8-io/ltr8-unicode-units/blob/main/docs/surface.md) gives each question's
 name in each port. The project's documentation is published at https://ltr8.io.
 
