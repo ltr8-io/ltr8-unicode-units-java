@@ -489,6 +489,10 @@ class HubVectorsTest {
 
     // ---- The README's own sections ----
 
+    /** The sections of the README the reader reads, each of which stands exactly once. */
+    static final List<String> HEADINGS = List.of("The formats", "The options", "The reasons", "The writer's reasons",
+            "The writer's options", "The limits", "The capabilities");
+
     private static final Pattern ROW = Pattern.compile("(?m)^\\| `([A-Za-z0-9_-]+)` \\|(.*)\\|\\s*$");
     private static final Pattern QUOTED = Pattern.compile("`([a-z0-9-]+)`");
 
@@ -518,18 +522,29 @@ class HubVectorsTest {
      * Where the README's own sections part from this reader: its writer's reasons, writer's options and limits, which
      * are none, by the one sentence of each; the formats, and whether each reads a text and octets; each format's
      * options; each reason, and whether it names an index; and the sections of a write's bounds, which a library that
-     * writes nothing has none of.
+     * writes nothing has none of. Each section the reader reads stands exactly once, since a second of the same name
+     * would go unread.
      */
     static List<String> readme(String readme) {
         List<String> faults = new ArrayList<>();
+        for (String heading : HEADINGS) {
+            int times = 0;
+            for (int at = readme.indexOf("\n## " + heading + "\n"); at >= 0;
+                 at = readme.indexOf("\n## " + heading + "\n", at + 1)) {
+                times++;
+            }
+            if (times != 1) {
+                faults.add("fault of the suite: its README " + (times == 0 ? "has no section " + heading
+                        : "gives the section " + heading + " " + times + " times") + ", and the reader reads it once");
+            }
+        }
         for (String[] none : List.of(
                 new String[] {"The writer's reasons", "No format of this library has a writer's reason."},
                 new String[] {"The writer's options", "No option of this library is a writer's."},
                 new String[] {"The limits", "No refusal of this library is a limit."})) {
             String text = section(readme, none[0]);
-            if (text == null) {
-                faults.add("fault of the suite: its README has no section " + none[0]);
-            } else if (!text.contains("\n" + none[1] + "\n") || ROW.matcher(text).find()) {
+            // A section absent is the fault above.
+            if (text != null && (!text.contains("\n" + none[1] + "\n") || ROW.matcher(text).find())) {
                 faults.add("fault of the suite or of the reader: the README's " + none[0] + " are not \"" + none[1]
                         + "\", and the reader's are none");
             }

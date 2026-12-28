@@ -54,6 +54,10 @@ class HubSuiteCapabilitiesTest {
                 .isEmpty(), "a mark with no row");
         String dropped = TABLE.replace("| `utf16_steps` | 9 | its string's index is no UTF-16 unit's |\n", "");
         assertFalse(HubSuite.capabilities(readme(dir, dropped), marked).isEmpty(), "a row dropped");
+        String twice = TABLE.replace("| `octets` | 4,539 | its reads take a string |\n",
+                "| `octets` | 4,539 | its reads take a string |\n| `octets` | 4,539 | again |\n");
+        assertEquals(List.of("fault of the suite: its README's capabilities have a row of octets twice"),
+                HubSuite.capabilities(readme(dir, twice), marked), "a row twice");
         String noCount = TABLE.replace("| `count` | 0 | its refusal for a length carries no count |\n", "");
         assertFalse(HubSuite.capabilities(readme(dir, noCount), marked).isEmpty(),
                 "an answer's capability with no row");

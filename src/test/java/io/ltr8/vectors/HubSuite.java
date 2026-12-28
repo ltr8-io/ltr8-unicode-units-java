@@ -350,6 +350,10 @@ public final class HubSuite {
                     + reads();
         }
         int found = Integer.parseInt(stated.group(1));
+        if (stated.find()) {
+            return "fault of the suite: its README states the version of the case format more than once, as version "
+                    + found + " and as version " + stated.group(1) + "; this reader reads version " + reads();
+        }
         return READS.contains(found) ? null : "fault of the suite: it is written to version " + found
                 + " of the case format; this reader reads version " + reads();
     }
@@ -357,8 +361,8 @@ public final class HubSuite {
     /**
      * Where the README's table under {@code ## The capabilities} and the cases this reader marks part: each row's
      * capability and the number of cases it marks, against the marks the reader counts, both ways. The two
-     * capabilities of an answer have their rows at 0 where no case marks one. A difference is the suite's or the
-     * reader's, and fails the reader either way.
+     * capabilities of an answer have their rows at 0 where no case marks one, and no capability has two rows. A
+     * difference is the suite's or the reader's, and fails the reader either way.
      */
     static List<String> capabilities(Path cases, Map<String, Integer> marked) {
         String readme;
@@ -375,11 +379,13 @@ public final class HubSuite {
         Matcher row = Pattern.compile("(?m)^\\| `([a-z_A-Z0-9]+)` \\| ([0-9,]+) \\|")
                 .matcher(to < 0 ? readme.substring(from) : readme.substring(from, to));
         Map<String, Integer> listed = new TreeMap<>();
-        while (row.find()) {
-            listed.put(row.group(1), Integer.parseInt(row.group(2).replace(",", "")));
-        }
         List<String> faults = new ArrayList<>();
-        for (String answer : ANSWERS) {
+        while (row.find()) {
+            if (listed.put(row.group(1), Integer.parseInt(row.group(2).replace(",", ""))) != null) {
+                faults.add("fault of the suite: its README's capabilities have a row of " + row.group(1) + " twice");
+            }
+        }
+        for (String answer : new TreeSet<>(ANSWERS)) {
             if (!listed.containsKey(answer)) {
                 faults.add("fault of the suite: its README's capabilities have no row of " + answer);
             }

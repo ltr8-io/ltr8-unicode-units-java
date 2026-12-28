@@ -112,7 +112,8 @@ class HubVectorsEntryTest {
     /**
      * The README's own sections, each planted otherwise so that the README parts from the reader in one way: a
      * writer's reason, a writer's option, a limit, a format read otherwise, an option of another format, a reason that
-     * names an index or none, a format the README lacks, and a section of a write's bounds.
+     * names an index or none, a format the README lacks, a section of a write's bounds, a section the reader reads
+     * given twice, the second with a row, and a section it reads absent.
      */
     static final List<String[]> SECTIONS = List.of(
             new String[] {"No format of this library has a writer's reason.\n",
@@ -133,7 +134,15 @@ class HubVectorsEntryTest {
             new String[] {"## The writer's reasons\n",
                     "## The bounds of a run of digits\n\na\n\n## The writer's reasons\n"},
             new String[] {"## The writer's reasons\n",
-                    "## The bounds of a text's exact value\n\na\n\n## The writer's reasons\n"});
+                    "## The bounds of a text's exact value\n\na\n\n## The writer's reasons\n"},
+            new String[] {"| `count` | 0 | a |\n",
+                    "| `count` | 0 | a |\n\n## The writer's reasons\n\n| `TOO_LONG` | `escape` | planted |\n"},
+            new String[] {"| `count` | 0 | a |\n",
+                    "| `count` | 0 | a |\n\n## The limits\n\n| `OUT_OF_RANGE` | `code-point-name` | x | 1 |\n"},
+            new String[] {"| `count` | 0 | a |\n", "| `count` | 0 | a |\n\n## The capabilities\n\n"
+                    + "| Capability | Cases it marks | What |\n|---|---:|---|\n| `octets` | 1 | a |\n"
+                    + "| `write_reasons` | 7 | a |\n"},
+            new String[] {"## The writer's options\n", ""});
 
     /**
      * A case of each format, each of whose forms the reader asks: the count of a text, which a test plants wrong; a
@@ -227,6 +236,27 @@ class HubVectorsEntryTest {
                     HubVectorsTest::judge);
             assertTrue(says(failed, "README"), plant[0] + " as " + plant[1] + ": " + failed);
         }
+    }
+
+    /**
+     * Each section the reader reads, absent, fails the entry point; and so does a row of the capabilities given twice,
+     * and the version stated twice, as 3 and then as 2.
+     */
+    @Test
+    void theEntryPointHoldsEachSectionToOneAndTheVersionToOneLine(@TempDir Path dir) throws Throwable {
+        for (String heading : HubVectorsTest.HEADINGS) {
+            String from = "\n## " + heading + "\n";
+            assertEquals(1, README.split(java.util.regex.Pattern.quote(from), -1).length - 1, heading);
+            Throwable failed = run(suite(dir, "2", README.replace(from, "\n")), COUNTS, null, HubVectorsTest::judge);
+            assertTrue(says(failed, "has no section " + heading), heading + ": " + failed);
+        }
+        Throwable twice = run(suite(dir, "2", README.replace("| `octets` | 2 | a |\n",
+                "| `octets` | 2 | a |\n| `octets` | 2 | a |\n")), COUNTS, null, HubVectorsTest::judge);
+        assertTrue(says(twice, "its README's capabilities have a row of octets twice"), String.valueOf(twice));
+        String line = "The cases are written to version 3 of the case format.\n";
+        Throwable versions = run(suite(dir, "2", README.replace(line, line + "\n"
+                + line.replace("version 3", "version 2"))), COUNTS, null, HubVectorsTest::judge);
+        assertTrue(says(versions, "states the version of the case format more than once"), String.valueOf(versions));
     }
 
     /** A judge that does not pass each case through the reader's own faults is seen by the tally of cases judged. */
