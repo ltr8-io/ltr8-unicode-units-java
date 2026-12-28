@@ -70,6 +70,15 @@ before the build. Without `.suite/`, or with `.suite/PIN` other than `SUITE_PIN`
 script; it never skips. `.suite/` is ignored by git and is in no jar. Moving the pin is a change of its own, and the
 report gives the count of cases run, which `HubVectorsTest` asserts for each family and in total.
 
+The reader reads version 3 of the case format alone, and refuses a suite whose README states another. It asks every
+case through `Entries`, which calls each public static method of `CodePoints`, `Quote`, `Utf16` and `Utf8` that takes
+something by its handle, and counts each call under the signature of the method the handle calls, with the host it read
+and, of a read through a refusal, the refusal's site. Each case is held to the names its shape asks, and the suite to
+the count of each name at the pin (`HubVectorsTest.ASKED`), so a moved pin moves those figures too. `HubRunnerTest`
+plants each entry point answering wrongly, reading outside its range and swapped for another of its type, and each
+comparison by a planted answer; `HubVectorsEntryTest` plants a suite, a README of another version and README sections
+that part from the reader.
+
 ## A change
 
 All work goes through a pull request: a branch off `main`, a pull request against `main`, and nothing committed to
@@ -237,10 +246,10 @@ Each is easy to break silently; the test that holds it is named.
   input and has no cause (`RefusalHoldsNothingOfTheInputTest`, which calls every public method with an index outside
   the text).
 - **The public types and members are those of the hub's `docs/surface.md`** (`PublicSurfaceTest`).
-- **Every case of the hub's suite runs and passes, skipping none**, the count of each family asserted
-  (`HubVectorsTest`). An index refused is an `IndexOutOfBoundsException` itself: a subclass, as an array's own, is an
-  index the library did not check. A failing case is a defect of the library or of the case, and either is a hub
-  issue; neither the reader nor the case is bent to pass.
+- **Every case of the hub's suite runs and passes, skipping none**, the count of each family and of each entry point
+  asked asserted (`HubVectorsTest`, `HubRunnerTest`). An index refused is an `IndexOutOfBoundsException` itself: a
+  subclass, as an array's own, is an index the library did not check. A failing case is a defect of the library or of
+  the case, and either is a hub issue; neither the reader nor the case is bent to pass.
 
 ## Speed
 

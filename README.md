@@ -325,7 +325,8 @@ another, run the build with `JAVA_HOME` set to it.
 
 The tests include the project's conformance suite, which `scripts/fetch-suite.sh` copies into `.suite/` at the hub
 commit the file `SUITE_PIN` names: from a clone of the hub beside this repository, `../ltr8-unicode-units`, when it
-holds that commit, and otherwise from GitHub. Without it the tests fail, saying to run the script.
+holds that commit, and otherwise from GitHub. Without it the tests fail, saying to run the script. The suite is
+written to version 3 of the hub's case format, and the tests refuse a suite of another version.
 
 ## Issues and contributions
 
